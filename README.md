@@ -119,6 +119,37 @@ Two independent jobs copy Nextcloud to `bracasbck` (`100.90.102.52`, Tailscale):
 | `/backup-live.json` | 8081 | GET — written by script while running |
 | `/backup-last.json` | 8081 | GET — written by script on completion |
 
+## Reliability / crash protection (added Dec 4, 2026)
+
+**What happened:** on Dec 3, 2026 at 11:13 PM the server stopped responding. It is a
+laptop (HP 14-dk1xxx) and its AC power was lost around 8:15 PM; the battery
+drained from 94% to 2% (UPower history), then UPower's default
+`CriticalPowerAction=HybridSleep` put it to sleep, which looks like a freeze.
+There were no OOM kills, I/O errors or hung-task messages.
+
+Protections in this repo (`systemd/`, `etc/`):
+
+| File | Effect |
+|---|---|
+| `etc/UPower/UPower.conf` | Low battery: clean **PowerOff** at 10% (was hybrid-sleep). |
+| `systemd` masks (`sleep/suspend/hibernate/hybrid-sleep.target`) | The server can never go to sleep. |
+| `systemd/journald.conf.d/10-persistent.conf` | Persistent journal (max 1 GB) so the next incident is diagnosable. |
+| `systemd/system.conf.d/10-watchdog.conf` + `systemd/sp5100-tco-watchdog.service` | Hardware watchdog (AMD `sp5100_tco`; Ubuntu blacklists it, so a unit loads it and re-execs PID 1). A hung PID 1 reboots the box after 60 s. |
+| `systemd/sysctl.d/90-homelab.conf` | `kernel.panic=10`, `panic_on_oops=1`, `vm.swappiness=60`, `vm.overcommit_memory=1`. |
+| `etc/default/earlyoom` + `zram-config` package | earlyoom kills runaway processes before the box thrashes; 1.6 GB compressed zram swap in front of the HDD swap file. |
+
+Install: `sudo apt install earlyoom zram-config`, copy the files to the same paths
+under `/`, then `sudo systemctl daemon-reload && sudo systemctl enable --now sp5100-tco-watchdog earlyoom upower`
+and `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`.
+
+Not automatable (needs hands on the machine): BIOS "restore on AC power loss = power on"
+(HP laptops often lack it), a small UPS, moving root/Docker to the unused 250 GB NVMe,
+more RAM (3.2 GB is tight).
+
+Note: the `nextcloud` snap auto-refreshed from 34.0.2 to 35.0.3 on Dec 3 (a major
+jump). Consider `sudo snap refresh --hold nextcloud` and refreshing on purpose
+(restic snapshot first).
+
 ## Nextcloud / Netdata (not managed here)
 
 - **Nextcloud** is the `nextcloud` snap (data in `/var/snap/nextcloud/common`).

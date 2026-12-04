@@ -1,0 +1,3 @@
+# earlyoom: kill the biggest process before the box thrashes itself to death.
+# Acts when available RAM < 5% AND free swap < 60%. Never kills ssh/tailscale/docker/databases/backup.
+EARLYOOM_ARGS="-r 3600 -m 5 -s 60 -n --avoid '(^|/)(sshd|tailscaled|dockerd|containerd|systemd|systemd-journal|mysqld|postgres|restic|apache2|caddy)$' --prefer '(^|/)(ebpf.plugin|netdata|python3)$'"
