@@ -1,0 +1,563 @@
+{
+  "summary": {
+    "start_date": "2026-05-18",
+    "end_date": "2026-06-16",
+    "interval": "2m",
+    "sessions": 21,
+    "starting_cash": 100.0,
+    "final_balance": 8.59,
+    "return_pct": -91.41,
+    "risk_pct": 0.2,
+    "risk_reward": 3.0,
+    "trades": 11,
+    "wins": 0,
+    "losses": 11,
+    "no_trade_days": 10,
+    "win_rate": 0.0,
+    "max_drawdown_pct": 91.4,
+    "best_day": -2.15,
+    "worst_day": -20.0
+  },
+  "days": [
+    {
+      "day": "2026-05-18",
+      "symbol": "INTC",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 100.0,
+      "top": [
+        {
+          "s": "INTC",
+          "score": 0.8358
+        },
+        {
+          "s": "COIN",
+          "score": 0.8005
+        },
+        {
+          "s": "MU",
+          "score": 0.769
+        }
+      ]
+    },
+    {
+      "day": "2026-05-19",
+      "symbol": "MU",
+      "phase": "closed",
+      "pnl": -20.0,
+      "balance": 80.0,
+      "top": [
+        {
+          "s": "MU",
+          "score": 0.9671
+        },
+        {
+          "s": "INTC",
+          "score": 0.9185
+        },
+        {
+          "s": "SMCI",
+          "score": 0.743
+        }
+      ],
+      "side": "short",
+      "entry": 660.915,
+      "stop": 666.31,
+      "target": 644.7299,
+      "exit": 666.31,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 3.7071
+    },
+    {
+      "day": "2026-05-20",
+      "symbol": "MU",
+      "phase": "closed",
+      "pnl": -16.0,
+      "balance": 64.0,
+      "top": [
+        {
+          "s": "MU",
+          "score": 0.9407
+        },
+        {
+          "s": "INTC",
+          "score": 0.9109
+        },
+        {
+          "s": "MARA",
+          "score": 0.8531
+        }
+      ],
+      "side": "short",
+      "entry": 716.46,
+      "stop": 718.89,
+      "target": 709.1701,
+      "exit": 718.89,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 6.5844
+    },
+    {
+      "day": "2026-05-21",
+      "symbol": "INTC",
+      "phase": "closed",
+      "pnl": -12.8,
+      "balance": 51.2,
+      "top": [
+        {
+          "s": "INTC",
+          "score": 0.8651
+        },
+        {
+          "s": "MARA",
+          "score": 0.8311
+        },
+        {
+          "s": "MU",
+          "score": 0.8239
+        }
+      ],
+      "side": "long",
+      "entry": 118.8899,
+      "stop": 118.575,
+      "target": 119.8346,
+      "exit": 118.575,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 40.6478
+    },
+    {
+      "day": "2026-05-22",
+      "symbol": "INTC",
+      "phase": "closed",
+      "pnl": -10.24,
+      "balance": 40.96,
+      "top": [
+        {
+          "s": "INTC",
+          "score": 0.8602
+        },
+        {
+          "s": "MU",
+          "score": 0.7747
+        },
+        {
+          "s": "MARA",
+          "score": 0.7612
+        }
+      ],
+      "side": "long",
+      "entry": 122.11,
+      "stop": 121.4901,
+      "target": 123.9697,
+      "exit": 121.4901,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 16.5188
+    },
+    {
+      "day": "2026-05-26",
+      "symbol": "COIN",
+      "phase": "closed",
+      "pnl": -8.19,
+      "balance": 32.77,
+      "top": [
+        {
+          "s": "COIN",
+          "score": 0.8606
+        },
+        {
+          "s": "MARA",
+          "score": 0.8131
+        },
+        {
+          "s": "INTC",
+          "score": 0.8111
+        }
+      ],
+      "side": "short",
+      "entry": 185.305,
+      "stop": 185.64,
+      "target": 184.3,
+      "exit": 185.64,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 24.4537
+    },
+    {
+      "day": "2026-05-27",
+      "symbol": "MU",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 32.77,
+      "top": [
+        {
+          "s": "MU",
+          "score": 0.9852
+        },
+        {
+          "s": "INTC",
+          "score": 0.8806
+        },
+        {
+          "s": "MARA",
+          "score": 0.8195
+        }
+      ]
+    },
+    {
+      "day": "2026-05-28",
+      "symbol": "INTC",
+      "phase": "closed",
+      "pnl": -6.55,
+      "balance": 26.21,
+      "top": [
+        {
+          "s": "INTC",
+          "score": 0.8558
+        },
+        {
+          "s": "MU",
+          "score": 0.8551
+        },
+        {
+          "s": "COIN",
+          "score": 0.7685
+        }
+      ],
+      "side": "short",
+      "entry": 121.115,
+      "stop": 121.36,
+      "target": 120.38,
+      "exit": 121.36,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 26.7494
+    },
+    {
+      "day": "2026-05-29",
+      "symbol": "SMCI",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 26.21,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 0.9216
+        },
+        {
+          "s": "INTC",
+          "score": 0.8242
+        },
+        {
+          "s": "COIN",
+          "score": 0.8155
+        }
+      ]
+    },
+    {
+      "day": "2026-06-01",
+      "symbol": "INTC",
+      "phase": "closed",
+      "pnl": -5.24,
+      "balance": 20.97,
+      "top": [
+        {
+          "s": "INTC",
+          "score": 0.9365
+        },
+        {
+          "s": "SMCI",
+          "score": 0.8103
+        },
+        {
+          "s": "MARA",
+          "score": 0.7252
+        }
+      ],
+      "side": "long",
+      "entry": 111.035,
+      "stop": 110.655,
+      "target": 112.175,
+      "exit": 110.655,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 13.7971
+    },
+    {
+      "day": "2026-06-02",
+      "symbol": "INTC",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 20.97,
+      "top": [
+        {
+          "s": "INTC",
+          "score": 0.828
+        },
+        {
+          "s": "MARA",
+          "score": 0.7806
+        },
+        {
+          "s": "RIOT",
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "day": "2026-06-03",
+      "symbol": "INTC",
+      "phase": "closed",
+      "pnl": -4.19,
+      "balance": 16.78,
+      "top": [
+        {
+          "s": "INTC",
+          "score": 0.8307
+        },
+        {
+          "s": "SMCI",
+          "score": 0.8029
+        },
+        {
+          "s": "MARA",
+          "score": 0.8016
+        }
+      ],
+      "side": "short",
+      "entry": 114.05,
+      "stop": 114.9083,
+      "target": 111.4751,
+      "exit": 114.9083,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 4.8868
+    },
+    {
+      "day": "2026-06-04",
+      "symbol": "SMCI",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 16.78,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 0.9936
+        },
+        {
+          "s": "INTC",
+          "score": 0.8688
+        },
+        {
+          "s": "PLTR",
+          "score": 0.794
+        }
+      ]
+    },
+    {
+      "day": "2026-06-05",
+      "symbol": "MU",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 16.78,
+      "top": [
+        {
+          "s": "MU",
+          "score": 0.8715
+        },
+        {
+          "s": "SMCI",
+          "score": 0.8679
+        },
+        {
+          "s": "RIOT",
+          "score": 0.7941
+        }
+      ]
+    },
+    {
+      "day": "2026-06-08",
+      "symbol": "MU",
+      "phase": "closed",
+      "pnl": -3.36,
+      "balance": 13.42,
+      "top": [
+        {
+          "s": "MU",
+          "score": 0.8531
+        },
+        {
+          "s": "SMCI",
+          "score": 0.8491
+        },
+        {
+          "s": "MARA",
+          "score": 0.7849
+        }
+      ],
+      "side": "short",
+      "entry": 931.77,
+      "stop": 936.0099,
+      "target": 919.0504,
+      "exit": 936.0099,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 0.7914
+    },
+    {
+      "day": "2026-06-09",
+      "symbol": "SMCI",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 13.42,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 0.8186
+        },
+        {
+          "s": "MU",
+          "score": 0.8078
+        },
+        {
+          "s": "MARA",
+          "score": 0.7938
+        }
+      ]
+    },
+    {
+      "day": "2026-06-10",
+      "symbol": "SMCI",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 13.42,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 0.8808
+        },
+        {
+          "s": "INTC",
+          "score": 0.7447
+        },
+        {
+          "s": "MU",
+          "score": 0.7425
+        }
+      ]
+    },
+    {
+      "day": "2026-06-11",
+      "symbol": "SMCI",
+      "phase": "closed",
+      "pnl": -2.68,
+      "balance": 10.74,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 1.0
+        },
+        {
+          "s": "MU",
+          "score": 0.527
+        },
+        {
+          "s": "MARA",
+          "score": 0.5071
+        }
+      ],
+      "side": "short",
+      "entry": 29.225,
+      "stop": 29.37,
+      "target": 28.79,
+      "exit": 29.37,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 18.5128
+    },
+    {
+      "day": "2026-06-12",
+      "symbol": "SMCI",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 10.74,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 0.8591
+        },
+        {
+          "s": "MU",
+          "score": 0.6299
+        },
+        {
+          "s": "MARA",
+          "score": 0.5739
+        }
+      ]
+    },
+    {
+      "day": "2026-06-15",
+      "symbol": "SMCI",
+      "phase": "closed",
+      "pnl": -2.15,
+      "balance": 8.59,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 0.8464
+        },
+        {
+          "s": "INTC",
+          "score": 0.6451
+        },
+        {
+          "s": "MARA",
+          "score": 0.5908
+        }
+      ],
+      "side": "short",
+      "entry": 31.195,
+      "stop": 31.38,
+      "target": 30.64,
+      "exit": 31.38,
+      "reason": "stop",
+      "r": -1.0,
+      "status": "loss",
+      "shares": 11.608
+    },
+    {
+      "day": "2026-06-16",
+      "symbol": "SMCI",
+      "phase": "no_trade",
+      "pnl": 0.0,
+      "balance": 8.59,
+      "top": [
+        {
+          "s": "SMCI",
+          "score": 0.8085
+        },
+        {
+          "s": "MU",
+          "score": 0.5333
+        },
+        {
+          "s": "INTC",
+          "score": 0.5196
+        }
+      ]
+    }
+  ]
+}

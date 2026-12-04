@@ -1,0 +1,7 @@
+[Unit]
+Description=Rebuild Homepage services.yaml (static + generated tailscale list)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homelab/homelab-dashboard/build_services.sh

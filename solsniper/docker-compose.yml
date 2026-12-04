@@ -1,0 +1,49 @@
+# Filtered late-entry Solana memecoin bot.
+#
+# Runs in PAPER mode by default: it watches real launches, prices real fills
+# from live router quotes, and never touches a wallet. There is no path from
+# paper mode to a real transaction - the wallet key is not even read.
+#
+# Dashboard on :8801 - equity curve, decision log, gate activity, phase gates.
+# The CLI is still there for anything the page does not cover:
+#
+#   docker compose logs -f solsniper
+#   docker compose exec solsniper python -m sniper.cli status
+#   docker compose exec solsniper python -m sniper.cli report
+#
+# State (SQLite) is persisted in ./data, so restarts and rebuilds keep every
+# launch, snapshot and gate decision recorded so far. That dataset IS the
+# evidence the phase gates are computed from - do not delete it between runs.
+#
+# Timezone policy (homelab-wide): host runs America/Los_Angeles, containers
+# mount /etc/localtime and set TZ. Nothing here is time-of-day dependent -
+# crypto has no market hours - so the clock only affects log wall-times.
+
+services:
+  solsniper:
+    build: .
+    container_name: solsniper
+    restart: unless-stopped
+    ports:
+      # Dashboard. 8801 sits next to daytrader on 8800.
+      - "8801:8801"
+    # SNIPER_RPC_HTTP / SNIPER_RPC_WS, and SNIPER_WALLET_SECRET at Phase 3.
+    # Create this file by hand on the server; it is gitignored and excluded
+    # from push-to-server.ps1.
+    env_file:
+      - .env
+    environment:
+      - TZ=America/Los_Angeles
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      # Mounted rather than baked in, so thresholds can be tuned and the
+      # container restarted without a rebuild. During Phase 2 you will be
+      # editing this file and replaying against stored snapshots.
+      - ./config.yaml:/app/config.yaml:ro
+      - /etc/localtime:/etc/localtime:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

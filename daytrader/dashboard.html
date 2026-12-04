@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daytrader — Strategy Race</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2230; --border:#283040;
+    --text:#e6edf3; --muted:#8b949e; --green:#3fb950; --red:#f85149;
+    --blue:#58a6ff; --amber:#d29922; --accent:#7ee787;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  h1{font-size:18px;margin:0;font-weight:600}
+  h1 small{color:var(--muted);font-weight:400;font-size:13px;margin-left:8px}
+  .grid{display:grid;gap:14px}
+  .cols-2{grid-template-columns:2fr 1fr}
+  @media(max-width:820px){.cols-2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+    margin:0 0 12px;font-weight:600}
+  .green{color:var(--green)} .red{color:var(--red)} .blue{color:var(--blue)}
+  .amber{color:var(--amber)} .muted{color:var(--muted)}
+  .num{font-variant-numeric:tabular-nums}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)}
+  .row:last-child{border-bottom:none}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  td:nth-child(2){text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .pill.win{background:rgba(63,185,80,.15);color:var(--green)}
+  .pill.loss{background:rgba(248,81,73,.15);color:var(--red)}
+  .pill.flat{background:rgba(139,148,158,.15);color:var(--muted)}
+  .pill.long{background:rgba(88,166,255,.15);color:var(--blue)}
+  .pill.short{background:rgba(210,153,34,.15);color:var(--amber)}
+  .pipe{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .step{flex:1;min-width:70px;text-align:center;padding:8px 4px;border-radius:8px;
+    background:var(--panel2);border:1px solid var(--border);font-size:11px;color:var(--muted)}
+  .step.done{color:var(--accent);border-color:rgba(126,231,135,.4)}
+  .step.active{color:#fff;background:#1f6feb;border-color:#388bfd;font-weight:600}
+  .step.dead{color:var(--red);border-color:rgba(248,81,73,.4)}
+  .events{max-height:260px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .ev{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--border)}
+  .ev .t{color:var(--muted);flex-shrink:0}
+  .k-entry{color:var(--blue)} .k-exit{color:var(--accent)} .k-scan{color:var(--amber)}
+  .k-error{color:var(--red)} .k-info{color:var(--muted)}
+  svg{width:100%;height:180px;display:block}
+  .legend{font-size:12px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:10px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .tab{padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:var(--panel2);
+    color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+  .tab.on{color:#fff;border-color:#388bfd;background:#1f6feb}
+  .rank{color:var(--muted);font-weight:600}
+  tr.sel td{background:rgba(88,166,255,.06)}
+  .lbrow{cursor:pointer}
+  .foot{color:var(--muted);font-size:12px;margin-top:18px;text-align:center;line-height:1.6}
+  a{color:var(--blue)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px">
+    <h1>Daytrader — Strategy Race <small>6 parallel $100 paper accounts</small></h1>
+    <span class="muted" id="asof">loading…</span>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>Leaderboard</h2>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Variant</th><th>Balance</th><th>P&amp;L</th><th>Return</th>
+          <th>Win rate</th><th>W / L / flat</th><th>Total R</th><th>Today</th>
+        </tr></thead>
+        <tbody id="board"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>Equity curves</h2>
+    <svg id="equity" viewBox="0 0 600 180" preserveAspectRatio="none"></svg>
+    <div class="legend" id="eqlegend"></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="tabs" id="tabs"></div>
+    <h2>Today <span id="today-day" class="muted"></span></h2>
+    <div id="today-body"></div>
+    <div class="pipe" id="pipe"></div>
+  </div>
+
+  <div class="grid cols-2" style="margin-bottom:14px">
+    <div class="card">
+      <h2>Trade history <span class="muted" id="hist-label"></span></h2>
+      <div style="overflow:auto">
+        <table>
+          <thead><tr>
+            <th>Date</th><th>Sym</th><th>Sig</th><th>Side</th><th>Entry</th><th>Stop</th>
+            <th>Target</th><th>Exit</th><th>Why</th><th>R</th><th>P&amp;L</th><th>Balance</th>
+          </tr></thead>
+          <tbody id="hist"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Activity</h2>
+      <div class="events" id="events"></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Paper accounts — real Yahoo Finance data &amp; real timing, no live broker.<br>
+    Racing head-to-head: VWAP-reclaim (the validated edge) vs the first-candle
+    value-area breakout vs the fundamentals-screened combos. One trade per day each.<br>
+    Educational only, not financial advice.
+  </div>
+</div>
+
+<script>
+const COLORS = {
+  vwap:"#58a6ff", fc:"#f78166", vwap_fc:"#d2a8ff",
+  vwap_fund:"#39c5cf", fc_fund:"#d29922", vwap_fc_fund:"#7ee787",
+};
+const $ = id => document.getElementById(id);
+const money = n => (n<0?"-$":"$") + Math.abs(n).toFixed(2);
+const signed = n => (n>=0?"+":"") + n.toFixed(2);
+const colorFor = n => n>0?"green":n<0?"red":"muted";
+let selected = localStorage.getItem("dt-variant") || "vwap";
+let lastState = null;
+
+function fmt(n,d=2){ return (n===null||n===undefined)?"—":Number(n).toFixed(d); }
+function escapeHtml(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
+
+function todayChip(t){
+  if(!t) return `<span class="muted">—</span>`;
+  if(t.status && ["win","loss","flat"].includes(t.status))
+    return `<span class="pill ${t.status}">${t.status.toUpperCase()}</span>`;
+  if(t.phase==="in_trade")
+    return `<span class="pill ${t.side}">${(t.side||"").toUpperCase()} ${t.symbol||""}</span>`;
+  if(t.phase==="no_trade") return `<span class="muted">no trade</span>`;
+  return `<span class="muted">watching</span>`;
+}
+
+function renderBoard(s){
+  $("board").innerHTML = s.leaderboard.map((name,i)=>{
+    const v=s.variants[name], st=v.stats||{};
+    return `<tr class="lbrow${name===selected?" sel":""}" onclick="selectVariant('${name}')">
+      <td class="rank">${i+1}</td>
+      <td><span class="dot" style="background:${COLORS[name]||"#8b949e"}"></span>${v.label}</td>
+      <td class="num">${money(v.balance)}</td>
+      <td class="num ${colorFor(v.pnl)}">${signed(v.pnl)}</td>
+      <td class="num ${colorFor(v.pnl)}">${signed(v.return_pct)}%</td>
+      <td class="num">${st.win_rate==null?"—":st.win_rate+"%"}</td>
+      <td class="num">${st.wins||0} / ${st.losses||0} / ${st.flats||0}</td>
+      <td class="num ${colorFor(st.total_r||0)}">${(st.total_r>=0?"+":"")+(st.total_r||0)}</td>
+      <td>${todayChip(v.today)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderEquity(s){
+  const svg=$("equity"); const W=600,H=180,pad=10;
+  // union of all days across variants -> shared x axis
+  const daySet=new Set();
+  Object.values(s.variants).forEach(v=>(v.equity||[]).forEach(p=>daySet.add(p.day)));
+  const days=[...daySet]; days.sort((a,b)=>a==="start"?-1:b==="start"?1:a<b?-1:1);
+  if(days.length<2){ svg.innerHTML=`<text x="12" y="90" fill="#8b949e">No closed trades yet</text>`;
+    $("eqlegend").innerHTML=""; return; }
+  const xi=Object.fromEntries(days.map((d,i)=>[d,i]));
+  let min=Infinity,max=-Infinity;
+  Object.values(s.variants).forEach(v=>(v.equity||[]).forEach(p=>{
+    if(p.balance<min)min=p.balance; if(p.balance>max)max=p.balance;}));
+  const span=(max-min)||1;
+  const x=i=>pad+(W-2*pad)*i/(days.length-1);
+  const y=v=>pad+(H-2*pad)*(1-(v-min)/span);
+  const base=y(s.starting_cash);
+  let paths=`<line x1="${pad}" y1="${base.toFixed(1)}" x2="${W-pad}" y2="${base.toFixed(1)}"
+    stroke="#283040" stroke-dasharray="4 4"/>`;
+  for(const name of s.leaderboard){
+    const v=s.variants[name]; if(!v.equity||v.equity.length<1) continue;
+    let d="";
+    v.equity.forEach((p,i)=>{ d+=(i?"L":"M")+x(xi[p.day]).toFixed(1)+" "+y(p.balance).toFixed(1)+" "; });
+    const w = name===selected?2.5:1.5, op = name===selected?1:0.75;
+    paths+=`<path d="${d}" fill="none" stroke="${COLORS[name]||"#8b949e"}"
+      stroke-width="${w}" opacity="${op}"/>`;
+  }
+  svg.innerHTML=paths;
+  $("eqlegend").innerHTML = s.leaderboard.map(name=>{
+    const v=s.variants[name];
+    return `<span><span class="dot" style="background:${COLORS[name]||"#8b949e"}"></span>`+
+      `${v.label} ${money(v.balance)}</span>`;
+  }).join("");
+}
+
+function renderTabs(s){
+  $("tabs").innerHTML = Object.keys(s.variants).map(name=>
+    `<span class="tab${name===selected?" on":""}" onclick="selectVariant('${name}')">`+
+    `${s.variants[name].label}</span>`).join("");
+}
+
+function renderPipe(phase){
+  const steps=[["watch","Watching"],["in_trade","In trade"],["closed","Closed"]];
+  const norm = ["waiting_signal","waiting_or","waiting_breakout","no_data"].includes(phase)?"watch":phase;
+  const idx = steps.findIndex(p=>p[0]===norm);
+  const dead = phase==="no_trade";
+  return steps.map((p,i)=>{
+    let cls="step";
+    if(dead) cls+=" dead";
+    else if(idx>=0 && i<idx) cls+=" done";
+    else if(i===idx) cls+=" active";
+    return `<div class="${cls}">${p[1]}</div>`;
+  }).join("") + (dead?`<div class="step dead">No trade</div>`:"");
+}
+
+function renderToday(v){
+  const t=v.today;
+  if(!t){ return `<div class="muted">Waiting for the next session…</div>`; }
+  let lines = `<div class="row"><span>Symbol</span><span class="num blue">${t.symbol||"—"}</span></div>`;
+  if(t.strategy) lines += `<div class="row"><span>Signal</span><span class="num">${t.strategy==="fc"?"first-candle":"VWAP-reclaim"}</span></div>`;
+  if(t.vwap!=null && t.vwap!==0) lines += `<div class="row"><span>VWAP / ATR</span><span class="num">${fmt(t.vwap)} · ${fmt(t.atr)}</span></div>`;
+  if(t.va_high!=null && t.va_high!==0) lines += `<div class="row"><span>Value area</span><span class="num">${fmt(t.va_low)} – ${fmt(t.va_high)}</span></div>`;
+  if(t.side){
+    const sidePill = `<span class="pill ${t.side}">${t.side.toUpperCase()}</span>`;
+    lines += `<div class="row"><span>Trade</span><span>${sidePill} <span class="num">entry ${fmt(t.entry)} · stop ${fmt(t.stop)} · target ${fmt(t.target)}</span></span></div>`;
+  }
+  if(t.status && ["win","loss","flat"].includes(t.status)){
+    const pnlc = colorFor(t.pnl);
+    lines += `<div class="row"><span>Result</span><span><span class="pill ${t.status}">${t.status.toUpperCase()}</span> <span class="num ${pnlc}">${signed(t.pnl)} (R ${fmt(t.r_multiple)})</span> via ${t.exit_reason||""} @ ${fmt(t.exit)}</span></div>`;
+  } else {
+    lines += `<div class="row"><span>Phase</span><span class="num amber">${(t.phase||"").replace(/_/g," ")}</span></div>`;
+  }
+  return lines;
+}
+
+function renderHist(v){
+  const body=$("hist");
+  const trades=(v.history||[]).filter(r=>r.status && ["win","loss","flat"].includes(r.status));
+  if(!trades.length){ body.innerHTML=`<tr><td colspan="12" class="muted">No trades recorded yet.</td></tr>`; return; }
+  body.innerHTML = trades.map(r=>{
+    const pnlc=colorFor(r.pnl);
+    return `<tr>
+      <td>${r.day}</td><td class="blue">${r.symbol||""}</td>
+      <td class="muted">${r.strategy==="fc"?"fc":"vwap"}</td>
+      <td><span class="pill ${r.side}">${(r.side||"").toUpperCase()}</span></td>
+      <td>${fmt(r.entry)}</td><td>${fmt(r.stop)}</td><td>${fmt(r.target)}</td>
+      <td>${fmt(r.exit)}</td><td class="muted">${r.exit_reason||""}</td>
+      <td>${fmt(r.r_multiple)}</td>
+      <td class="${pnlc}">${signed(r.pnl)}</td>
+      <td class="num">${money(r.balance_after)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderEvents(evs){
+  if(!evs||!evs.length){ $("events").innerHTML=`<div class="muted">No activity yet.</div>`; return; }
+  $("events").innerHTML = evs.map(e=>{
+    const t=(e.ts||"").slice(5,16).replace("T"," ");
+    return `<div class="ev"><span class="t">${t}</span><span class="k-${e.kind}">${escapeHtml(e.message||"")}</span></div>`;
+  }).join("");
+}
+
+function renderDetail(s){
+  if(!s.variants[selected]) selected=Object.keys(s.variants)[0];
+  const v=s.variants[selected];
+  renderTabs(s);
+  $("hist-label").textContent = "· "+v.label;
+  $("today-day").textContent = v.today ? "· "+v.today.day : "";
+  $("today-body").innerHTML = renderToday(v);
+  $("pipe").innerHTML = renderPipe(v.today ? v.today.phase : "waiting_signal");
+  renderHist(v);
+}
+
+function selectVariant(name){
+  selected=name;
+  localStorage.setItem("dt-variant", name);
+  if(lastState){ renderBoard(lastState); renderEquity(lastState); renderDetail(lastState); }
+}
+
+async function refresh(){
+  try{
+    const r = await fetch("api/state",{cache:"no-store"});
+    const s = await r.json();
+    lastState = s;
+    $("asof").textContent = "as of "+(s.as_of||"").slice(0,19).replace("T"," ")+" ET";
+    renderBoard(s);
+    renderEquity(s);
+    renderDetail(s);
+    renderEvents(s.events);
+  }catch(e){
+    $("asof").textContent = "connection error — retrying…";
+  }
+}
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>

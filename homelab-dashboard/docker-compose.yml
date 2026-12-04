@@ -46,7 +46,10 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /var/snap/nextcloud/common/nextcloud/data:/var/snap/nextcloud/common/nextcloud/data:ro
-      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock
+      # Mount the socket's directory, not the socket file: a file bind-mount goes
+      # stale whenever tailscaled restarts (new socket inode), which broke
+      # /api/tailscale/peers. Read-only is fine for connecting to a unix socket.
+      - /var/run/tailscale:/var/run/tailscale:ro
       - /usr/bin/tailscale:/usr/bin/tailscale:ro
       - /usr/sbin/tailscale:/usr/sbin/tailscale:ro
       # Claude Code — node binary + the actual npm global modules + symlink

@@ -59,3 +59,22 @@ home/.selected_editor
 
 # Nextcloud sample/doc files
 nextcloud/config/config.sample.php
+
+# Server-side backups / maintenance copies
+backups/
+**/*.bak-*
+.claude/
+
+# Daytrader / Solsniper runtime state (keep code + config only)
+daytrader/data/
+daytrader/*.pkl
+solsniper/data/
+solsniper/logs/
+**/.pytest_cache/
+**/.venv/
+
+# Keys
+**/*.key
+**/keypair*.json
+**/id_rsa*
+**/id_ed25519*
