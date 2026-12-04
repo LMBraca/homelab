@@ -4,3 +4,9 @@
 # Nothing is started in [QUIET_START, ANCHOR), so the ANCHOR window always lands.
 ANCHOR=04:00
 QUIET_START=23:00
+# IDEAS=on: each start runs the software idea generator instead of a plain "hi".
+# IDEAS=off: plain pings only.
+IDEAS=on
+# With IDEAS=on, an account whose weekly usage is at or above this percent gets a plain ping instead
+# (each idea run costs a few percent of the weekly limit).
+IDEAS_WEEKLY_MAX=85

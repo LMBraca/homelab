@@ -2,7 +2,8 @@
 # ============================================================
 # session-warmer.sh
 # Keeps each Claude account inside an active 5-hour session window
-# without generating ideas or projects.
+# and, when IDEAS=on (warmer.conf), uses each start to generate a software
+# idea (idea-job.py -> generate-idea.py) instead of a plain "hi".
 #
 # Why: if a window starts at 4 AM it resets at 9 AM, so work that
 # begins at 7 AM only waits until 9 for a fresh session. Starting
@@ -19,7 +20,12 @@
 #   - Skip expired logins; alert-claude-limits.sh already pages those.
 #
 # Each run reads limits.json locally and only calls the CLI / usage
-# API when it actually starts a session. Starts are guarded at most
+# API when it actually starts a session. With IDEAS=on the start is a
+# detached background idea run (10-minute cap, per-account lock); if the
+# generator fails before Claude gets a request, idea-job.py sends a plain
+# "hi" instead. Manual: session-warmer.sh --force N [--dry-run]
+# (ignore the active-window and 4.5h guards for account N; weekly/login
+# guards still apply). Starts are guarded at most
 # once per account per 4.5 hours.
 #
 #   */5 * * * * /opt/homelab/scripts/claude-ideas/session-warmer.sh
@@ -49,6 +55,8 @@ LOG_FILE = os.path.join(BASE, "warmer.log")
 GEN_LOG = os.path.join(BASE, "generator.log")  # dashboard health still reads this
 LOCK_PATH = os.path.join(cc.LOCK_DIR, "warmer.lock")
 FETCH_SCRIPT = os.path.join(SCRIPT_DIR, "fetch-claude-limits.sh")
+IDEA_JOB = os.path.join(SCRIPT_DIR, "idea-job.py")
+IDEA_LOG = os.path.join(BASE, "idea-jobs.log")
 
 MIN_START_GAP = 4.5 * 3600          # never start the same account twice inside 4.5h
 WEEKLY_MAX = 99.5                   # treat 100% (float noise) as exhausted
@@ -87,7 +95,7 @@ def rotate_if_needed(path):
 
 
 def load_conf():
-    conf = {"ANCHOR": "04:00", "QUIET_START": "23:00"}
+    conf = {"ANCHOR": "04:00", "QUIET_START": "23:00", "IDEAS": "on", "IDEAS_WEEKLY_MAX": "85"}
     try:
         with open(CONF_FILE) as f:
             for raw in f:
@@ -178,6 +186,44 @@ def maybe_heartbeat(acct, st, msg):
     st["last_generator_log_at"] = now.isoformat()
 
 
+def start_idea(acct, st, entry, conf, dry_run=False):
+    """Replace the plain "hi": launch idea-job.py detached. The job's requests open the window.
+    Falls back to the plain ping when the token is not valid (CLI refresh = a ping anyway)."""
+    import subprocess
+    now = now_local()
+    try:
+        wk = float(((((entry or {}).get("data") or {}).get("seven_day") or {}).get("utilization")) or 0)
+        cap = float(conf.get("IDEAS_WEEKLY_MAX", "85"))
+    except Exception:
+        wk, cap = 0.0, 85.0
+    if wk >= cap:
+        return None, f"weekly usage {wk:g}% >= IDEAS_WEEKLY_MAX {cap:g}%; using plain ping to save quota"
+    oauth = cc.read_oauth(cc.creds_path(HOME, acct))
+    if not cc.token_valid(oauth):
+        return None, "access token near expiry; using plain ping (CLI refresh)"
+    if dry_run:
+        return "dry_run", f"would launch: idea-job.py {acct} (detached, 10-min cap)"
+    # per-account lock must be free, otherwise a run is already going: do not overlap
+    try:
+        lf = open(os.path.join(cc.LOCK_DIR, f"idea-{acct}.lock"), "a")
+        fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(lf, fcntl.LOCK_UN)
+        lf.close()
+    except OSError:
+        return "skipped", "an idea run is already in progress for this account"
+    try:
+        with open(IDEA_LOG, "a") as out:
+            subprocess.Popen([sys.executable, IDEA_JOB, acct], cwd="/tmp", stdin=subprocess.DEVNULL,
+                             stdout=out, stderr=out, start_new_session=True,
+                             env={k: v for k, v in os.environ.items() if k not in cc.SCRUB_ENV})
+    except Exception as e:
+        return None, f"could not launch idea job ({type(e).__name__}); using plain ping"
+    st["last_start_at"] = now.isoformat()
+    st["estimated_resets_at"] = (now + ESTIMATE).isoformat()
+    st.pop("retry_not_before", None)
+    return "started_idea", f"idea run launched in background (stagger {(int(acct)-1)*60}s, cap 10 min)"
+
+
 def session_active(entry, st, now):
     """True if a 5-hour window is still running, or we recently started one
     and are waiting on a fetch. Conservative: if utilization is mid-window
@@ -226,6 +272,9 @@ def login_expired(entry, home, acct):
 
 
 def recently_started(st, now):
+    nb = parse_iso(st.get("retry_not_before"))
+    if nb and nb > now:
+        return True, f"retry pause after a failed start until {nb.astimezone(TZ).strftime('%H:%M %Z')}"
     last = parse_iso(st.get("last_start_at"))
     if not last:
         return False, None
@@ -321,6 +370,12 @@ def main():
         print(f"[{now_local().strftime('%Y-%m-%d %H:%M:%S')}] skipped: another warmer run holds the lock")
         return 0
 
+    argv = sys.argv[3:]
+    dry_run = "--dry-run" in argv
+    force = argv[argv.index("--force") + 1] if "--force" in argv and argv.index("--force") + 1 < len(argv) else None
+    if force not in (None, "1", "2", "3"):
+        print("usage: session-warmer.sh [--force 1|2|3] [--dry-run]")
+        return 2
     conf = load_conf()
     now = now_local()
     quiet = in_quiet(now, conf)
@@ -329,7 +384,7 @@ def main():
     limits_state = cc.load_state()
 
     results = []
-    for acct in ("1", "2", "3"):
+    for acct in (force,) if force else ("1", "2", "3"):
         st = state.setdefault(acct, {})
         entry = limits.get(acct) if isinstance(limits.get(acct), dict) else {}
         email = (entry or {}).get("email") or cc.account_email(HOME, acct)
@@ -344,7 +399,7 @@ def main():
             results.append((acct, "skipped_login", why))
             continue
 
-        if quiet:
+        if quiet and not force:
             msg = f"quiet hours until {conf.get('ANCHOR', '04:00')}"
             log(f"{label}: skipped — {msg}")
             maybe_heartbeat(acct, st, "Done. Warmer holding for anchor hour.")
@@ -353,7 +408,7 @@ def main():
             continue
 
         active, why = session_active(entry, st, now)
-        if active:
+        if active and not force:
             log(f"{label}: skipped — session already active ({why})")
             maybe_heartbeat(acct, st, "Done. Session already active.")
             st["last_result"] = "skipped_active"
@@ -369,7 +424,7 @@ def main():
             continue
 
         recent, why = recently_started(st, now)
-        if recent:
+        if recent and not force:
             log(f"{label}: skipped — {why}")
             maybe_heartbeat(acct, st, "Done. Start gap guard.")
             st["last_result"] = "skipped_gap"
@@ -384,11 +439,31 @@ def main():
             results.append((acct, "skipped_unknown", "limits.json missing"))
             continue
 
-        log(f"{label}: starting a 5-hour session")
-        kind, detail = start_session(acct, st, limits_state)
+        if force and quiet:
+            log(f"{label}: --force during quiet hours (manual run)")
+        kind = None
+        if conf.get("IDEAS", "on").lower() in ("on", "1", "yes", "true"):
+            log(f"{label}: starting a 5-hour session with an idea run")
+            kind, detail = start_idea(acct, st, entry, conf, dry_run=dry_run)
+            if kind is None:
+                log(f"{label}: idea run not used — {detail}")
+        if kind is None:
+            if dry_run:
+                kind, detail = "dry_run", "would send plain ping"
+            else:
+                log(f"{label}: starting a 5-hour session")
+                kind, detail = start_session(acct, st, limits_state)
         log(f"{label}: {kind} — {detail}")
+        if dry_run:
+            results.append((acct, kind, detail))
+            continue
         st["last_result"] = kind
-        if kind in ("started", "started_estimate"):
+        if kind == "started_idea":
+            write_generator_log(acct, "Done. Idea run launched; session starting.")
+            st["last_generator_log_at"] = now_local().isoformat()
+        elif kind == "skipped" and "idea run" in detail:
+            pass
+        elif kind in ("started", "started_estimate"):
             write_generator_log(acct, f"Done. Session warmed. {detail}")
             st["last_generator_log_at"] = now_local().isoformat()
         else:
@@ -399,7 +474,8 @@ def main():
         time.sleep(5)
 
     try:
-        save_json(STATE_FILE, state)
+        if not dry_run:
+            save_json(STATE_FILE, state)
     except Exception as e:
         log(f"could not save warmer state: {type(e).__name__}")
 

@@ -1,9 +1,9 @@
 # ============================================================
 # Claude limits maintenance — cron schedule
 # ============================================================
-# The automatic idea generator was removed from cron on
-# 2026-12-04. claude-idea-generator.sh remains on disk for
-# on-demand use only; do not re-add it here.
+# The old claude-idea-generator.sh cron was removed on 2026-12-04;
+# do not re-add it. Ideas now come from the session warmer below
+# (IDEAS=on in /opt/claude-ideas/warmer.conf).
 #
 # To install: crontab -e  (then paste the lines below,
 # replacing any existing claude-idea-generator / fetch-claude-limits /
@@ -22,7 +22,9 @@
 # Hourly alert check on limits.json (5 minutes after the fetcher writes it)
 5 * * * * /opt/homelab/scripts/claude-ideas/alert-claude-limits.sh
 
-# Keep a 5-hour session window open on each account (no ideas/projects).
-# Starts a window at 04:00 America/Tijuana and again after each reset,
-# until 23:00. Times are in /opt/claude-ideas/warmer.conf.
+# Keep a 5-hour session window open on each account. Each start runs the
+# software idea generator (idea-job.py) instead of a plain "hi" when
+# IDEAS=on; falls back to the plain ping if the generator can't start.
+# Starts at 04:00 America/Tijuana and again after each reset, until 23:00.
+# Times are in /opt/claude-ideas/warmer.conf.
 */5 * * * * /opt/homelab/scripts/claude-ideas/session-warmer.sh
