@@ -1,203 +1,108 @@
 #!/bin/bash
 # ============================================================
-# Fetches session + weekly usage limits from api.claude.ai
-# for each Claude account and writes to:
-#   /opt/claude-ideas/limits.json
+# Fetches session + weekly usage limits for each Claude account
+# and writes them to /opt/claude-ideas/limits.json.
 #
-# Refreshes expired OAuth access tokens automatically using the
-# refresh_token — otherwise short-lived access tokens would start
-# returning HTTP 401 after ~1 hour and limits.json would be useless.
+# Auth model (changed 2026-12-04): the Claude Code CLI owns
+# ~/.claude-account-N/.credentials.json. This script only READS it.
+# If the access token is expired it asks the CLI to refresh (a tiny
+# headless `claude -p` call, see claude_creds.py) and re-reads the file.
+# It never writes credentials and never calls the OAuth token endpoint,
+# so it cannot break the CLI's refresh-token rotation.
 #
-# Token refreshes are serialized via flock on each account's
-# .credentials.json so this script and the keep-alive script can
-# never race with each other (or with themselves under overlapping
-# cron runs). The dashboard API (app.py) is read-only on creds —
-# this script is the single writer.
+# Rate limits: api.anthropic.com/api/oauth/usage returns HTTP 429 with a
+# Retry-After header (~15 min) PER ACCOUNT TOKEN (a missing/garbage token
+# gets 401, not 429). Polling every 3 minutes with a dead token kept the
+# limit alive. We now record per-account backoff in
+# /opt/claude-ideas/limits-state.json and honour Retry-After.
 #
-# Run from host (not Docker) — requires internet access.
-# Add to crontab to run hourly:
+# A failure never wipes good data: previous values are kept and marked
+# stale with the current error.
+#
+# Run from the host as luis (cron hourly + the "Refresh now" path unit).
 #   0 * * * * /opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh
 # ============================================================
 
 OUTPUT="/opt/claude-ideas/limits.json"
 mkdir -p /opt/claude-ideas
 
-# CLAUDE_HOME defaults to $HOME (host runs as luis). Override when invoking
-# from contexts where HOME isn't /home/luis (e.g. the dashboard container
-# shelling out to this script).
 CLAUDE_HOME="${CLAUDE_HOME:-$HOME}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-python3 - "$CLAUDE_HOME" "$OUTPUT" <<'PYEOF'
+python3 - "$CLAUDE_HOME" "$OUTPUT" "$SCRIPT_DIR" <<'PYEOF'
 import json
 import os
 import sys
-import fcntl
-import subprocess
+import time
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 
 HOME = sys.argv[1]
 OUTPUT = sys.argv[2]
+sys.path.insert(0, sys.argv[3])
+import claude_creds as cc
 
-USAGE_URL   = "https://api.anthropic.com/api/oauth/usage"
-# OAuth token endpoint moved from auth.anthropic.com to platform.claude.com
-# in early 2026. The old hostname no longer resolves (NXDOMAIN), which is
-# what broke the keep-alive script after the 2026-04-21 outage.
-# Source of truth: TOKEN_URL constant in the bundled Claude Code CLI.
-REFRESH_URL = "https://platform.claude.com/v1/oauth/token"
-
-# Claude Code's public OAuth client_id. The /v1/oauth/token endpoint returns
-# 400 "Invalid request format" when the refresh_token grant is posted without
-# it — confirmed empirically 2026-04-24. Source of truth: CLIENT_ID constant
-# in the bundled @anthropic-ai/claude-code cli.js.
-CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
-
+USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 COMMON_HEADERS = {
-    "Authorization": "",  # filled in per-request
     "Content-Type": "application/json",
     "User-Agent": "claude-code",
     "anthropic-beta": "oauth-2025-04-20",
 }
-
-# Refresh proactively when access token has < 15 minutes of life left.
-# This keeps the refresh token regularly exercised (so it doesn't expire
-# from idleness) without refreshing every single tick.
-REFRESH_LEAD_MS = 15 * 60 * 1000
+MIN_429_WAIT = 900          # seconds; matches the observed Retry-After
+MAX_WAIT = 6 * 3600
 
 
-def refresh_access_token(creds_path, creds):
-    """Exchange refresh_token for a new access_token, persist back to disk."""
-    oauth = creds.get("claudeAiOauth", {})
-    refresh_token = oauth.get("refreshToken", "")
-    if not refresh_token:
-        return None
+def log(msg):
+    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}", file=sys.stderr)
 
-    payload = json.dumps({
-        "grant_type": "refresh_token",
-        "refresh_token": refresh_token,
-        "client_id": CLIENT_ID,
+
+def backoff(state_entry, seconds, reason):
+    fails = int(state_entry.get("fails", 0)) + 1
+    wait = min(seconds * (2 ** min(fails - 1, 3)), MAX_WAIT)
+    state_entry.update({
+        "fails": fails,
+        "next_allowed_at": time.time() + wait,
+        "reason": reason,
     })
 
-    # Shell out to curl instead of using urllib: Cloudflare fronts
-    # platform.claude.com with TLS-fingerprint-based bot detection (error
-    # 1010) that blocks Python's urllib regardless of what HTTP headers we
-    # set on top — it's the OpenSSL ClientHello signature being flagged,
-    # not the User-Agent. curl's TLS fingerprint passes. Using the system
-    # curl here avoids adding a curl_cffi / httpx-impersonation dep.
-    # --fail-with-body gives nonzero exit on 4xx/5xx while still returning
-    # the response body, so we can surface error_description on failure.
-    try:
-        result = subprocess.run(
-            [
-                "curl", "-sS", "--fail-with-body", "--max-time", "15",
-                "-X", "POST",
-                "-H", "Content-Type: application/json",
-                "-H", "User-Agent: claude-code",
-                "-H", "anthropic-beta: oauth-2025-04-20",
-                "--data", payload,
-                REFRESH_URL,
-            ],
-            capture_output=True,
-            timeout=20,
-        )
-    except Exception as e:
-        print(f"[refresh] subprocess error: {e}", file=sys.stderr)
-        return None
 
-    if result.returncode != 0:
-        body = result.stdout.decode(errors="replace")[:500]
-        err  = result.stderr.decode(errors="replace")[:200]
-        print(f"[refresh] curl exit {result.returncode}: {body} | {err}", file=sys.stderr)
-        return None
-
-    raw = result.stdout
-
-    new_tokens = json.loads(raw)
-    new_access  = new_tokens.get("access_token", "")
-    new_refresh = new_tokens.get("refresh_token", refresh_token)
-    new_expires = new_tokens.get("expires_in")  # seconds from now
-
-    if not new_access:
-        return None
-
-    oauth["accessToken"]  = new_access
-    oauth["refreshToken"] = new_refresh
-    if new_expires:
-        oauth["expiresAt"] = int((datetime.now(timezone.utc).timestamp() + new_expires) * 1000)
-    creds["claudeAiOauth"] = oauth
-
-    # Atomic write: tmp file + rename, so a crash mid-write can't corrupt creds.
-    tmp_path = creds_path + ".tmp"
-    try:
-        with open(tmp_path, "w") as f:
-            json.dump(creds, f, indent=2)
-        os.replace(tmp_path, creds_path)
-        # Stamp last-refresh time alongside so we can monitor refresh-token health.
-        stamp_path = os.path.join(os.path.dirname(creds_path), ".last_refresh")
-        with open(stamp_path, "w") as f:
-            f.write(datetime.now(timezone.utc).isoformat())
-    except Exception:
-        # If we can't persist, the token is still usable for this run.
-        try:
-            os.unlink(tmp_path)
-        except Exception:
-            pass
-
-    return new_access
-
-
-def get_valid_token_locked(creds_path):
-    """Return a non-expired access token, refreshing if needed.
-    Holds an exclusive flock on the creds file across the entire
-    read/refresh/write sequence so concurrent runs cannot stomp each other.
-    """
-    # Open in r+ so we can flock the actual creds file (not a sidecar).
-    with open(creds_path, "r+") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-        try:
-            fh.seek(0)
-            creds = json.load(fh)
-            oauth = creds.get("claudeAiOauth", {})
-            access_token = oauth.get("accessToken", "")
-            expires_at   = oauth.get("expiresAt", 0)  # ms epoch
-
-            now_ms = datetime.now(timezone.utc).timestamp() * 1000
-            if access_token and expires_at and (expires_at - now_ms) > REFRESH_LEAD_MS:
-                return access_token
-
-            refreshed = refresh_access_token(creds_path, creds)
-            return refreshed or access_token
-        finally:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-
-
-def last_refresh_age_seconds(config_dir):
-    """Seconds since .last_refresh was written (None if file missing).
-    Surfaced in limits.json so the dashboard + alerter can treat a
-    silently-failing refresh pipeline as a first-class health signal,
-    not wait for access tokens to age out and start 401-ing."""
-    stamp_path = os.path.join(config_dir, ".last_refresh")
-    try:
-        return int(datetime.now(timezone.utc).timestamp() - os.path.getmtime(stamp_path))
-    except FileNotFoundError:
-        return None
-    except Exception:
-        return None
-
-
-def fetch_one(acct):
-    config_dir = os.path.join(HOME, f".claude-account-{acct}")
-    creds_path = os.path.join(config_dir, ".credentials.json")
-
-    if not os.path.isfile(creds_path):
+def fetch_one(acct, st):
+    path = cc.creds_path(HOME, acct)
+    if not os.path.isfile(path):
         return {"error": "no credentials"}
 
-    try:
-        token = get_valid_token_locked(creds_path)
-    except Exception as e:
-        return {"error": f"token read failed: {e}"}
+    # New login / refresh by the CLI changes the file's mtime: forget any
+    # backoff that was caused by the old credentials.
+    mt = cc.creds_mtime(path)
+    if st.get("creds_mtime") != mt:
+        st.clear()
+        st["creds_mtime"] = mt
 
+    if time.time() < st.get("next_allowed_at", 0):
+        return {"skipped": True,
+                "retry_after_at": datetime.fromtimestamp(st["next_allowed_at"]).isoformat(),
+                "reason": st.get("reason", "backoff")}
+
+    oauth = cc.read_oauth(path)
+    if not cc.token_valid(oauth):
+        try:
+            with cc.acct_lock(acct):
+                oauth = cc.read_oauth(path)          # someone else may have refreshed
+                if not cc.token_valid(oauth):
+                    ok, detail = cc.cli_refresh(HOME, acct)
+                    log(f"account {acct}: CLI refresh: {detail}")
+                    oauth = cc.read_oauth(path)
+                    if not ok:
+                        backoff(st, 1800, detail)
+                        st["creds_mtime"] = cc.creds_mtime(path)
+                        return {"error": detail,
+                                "last_refresh_age_seconds": cc.creds_age_seconds(HOME, acct)}
+        except TimeoutError:
+            return {"skipped": True, "reason": "another refresh in progress"}
+        st["creds_mtime"] = cc.creds_mtime(path)
+
+    token = (oauth or {}).get("accessToken") or ""
     if not token:
         return {"error": "no token"}
 
@@ -205,35 +110,42 @@ def fetch_one(acct):
     headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(USAGE_URL, headers=headers)
     try:
-        raw = urllib.request.urlopen(req, timeout=10).read()
+        raw = urllib.request.urlopen(req, timeout=15).read()
     except urllib.error.HTTPError as e:
-        return {
-            "error": f"HTTP Error {e.code}: {e.reason}",
-            "last_refresh_age_seconds": last_refresh_age_seconds(config_dir),
-        }
+        age = cc.creds_age_seconds(HOME, acct)
+        if e.code == 429:
+            try:
+                ra = int(e.headers.get("Retry-After", MIN_429_WAIT))
+            except Exception:
+                ra = MIN_429_WAIT
+            backoff(st, max(ra, MIN_429_WAIT), "rate limited (HTTP 429)")
+            return {"error": f"HTTP Error 429: Too Many Requests (retry after ~{max(ra, MIN_429_WAIT)//60} min)",
+                    "last_refresh_age_seconds": age}
+        if e.code == 401:
+            backoff(st, 3600, "token rejected (HTTP 401) - sign in again")
+            return {"error": "HTTP Error 401: token rejected - sign in again",
+                    "last_refresh_age_seconds": age}
+        backoff(st, 300, f"HTTP {e.code}")
+        return {"error": f"HTTP Error {e.code}: {e.reason}", "last_refresh_age_seconds": age}
     except Exception as e:
-        return {
-            "error": str(e),
-            "last_refresh_age_seconds": last_refresh_age_seconds(config_dir),
-        }
+        backoff(st, 300, "network error")
+        return {"error": str(e), "last_refresh_age_seconds": cc.creds_age_seconds(HOME, acct)}
 
     try:
         payload = json.loads(raw)
     except Exception as e:
         return {"error": f"bad json: {e}", "raw": raw.decode(errors="replace")[:300]}
 
+    st.pop("fails", None)
+    st.pop("next_allowed_at", None)
+    st.pop("reason", None)
     return {
         "data": payload,
         "fetched_at": datetime.now().isoformat(),
-        "last_refresh_age_seconds": last_refresh_age_seconds(config_dir),
+        "last_refresh_age_seconds": cc.creds_age_seconds(HOME, acct),
     }
 
 
-# Load previous limits.json (if any) so that on error we can fall back to
-# last-known-good values with a `stale: true` flag. This way, a transient
-# refresh/network blip doesn't blank the dashboard — it just shows "as of
-# N minutes ago." The alerter still fires on sustained `error` entries,
-# so we don't paper over real outages.
 prev = {}
 if os.path.isfile(OUTPUT):
     try:
@@ -241,36 +153,54 @@ if os.path.isfile(OUTPUT):
             prev = json.load(f)
     except Exception:
         prev = {}
+if not isinstance(prev, dict):
+    prev = {}
 
-result = {}
-for acct in ("1", "2", "3"):
-    fresh = fetch_one(acct)
-    if "error" in fresh:
-        prev_entry = prev.get(acct) if isinstance(prev, dict) else None
+state = cc.load_state()
+wanted = [a.strip() for a in os.environ.get("ACCOUNTS", "1,2,3").split(",")]
+accts = [a for a in wanted if a in ("1", "2", "3")] or ["1", "2", "3"]
+result = {a: prev[a] for a in ("1", "2", "3") if a in prev}
+for acct in accts:
+    st = state.setdefault(acct, {})
+    try:
+        fresh = fetch_one(acct, st)
+    except Exception as e:                       # never let one account kill the run
+        fresh = {"error": f"unexpected: {type(e).__name__}: {e}"}
+    prev_entry = prev.get(acct)
+
+    if fresh.get("skipped"):
+        # Keep whatever we had; just annotate when we'll try again.
+        if isinstance(prev_entry, dict):
+            entry = dict(prev_entry)
+            entry["retry_after_at"] = fresh.get("retry_after_at")
+            entry["skip_reason"] = fresh.get("reason")
+            result[acct] = entry
+        else:
+            result[acct] = {"error": fresh.get("reason", "skipped")}
+    elif "error" in fresh:
         if isinstance(prev_entry, dict) and "data" in prev_entry:
-            # Keep the old data visible but mark it stale and record the
-            # current error so the dashboard + alerter can both see it.
             result[acct] = {
                 **prev_entry,
                 "stale": True,
                 "stale_since": prev_entry.get("stale_since") or prev_entry.get("fetched_at"),
                 "last_error": fresh["error"],
                 "error_at": datetime.now().isoformat(),
-                # NOTE: keep top-level `error` set so alert-claude-limits.sh
-                # still escalates sustained failures (it keys off `error`).
                 "error": fresh["error"],
-                # Overwrite with the CURRENT refresh-stamp age — spread of
-                # prev_entry would otherwise preserve the stale snapshot,
-                # which is exactly the signal we want fresh for alerting.
                 "last_refresh_age_seconds": fresh.get("last_refresh_age_seconds"),
             }
         else:
             result[acct] = fresh
+        if st.get("next_allowed_at"):
+            result[acct]["retry_after_at"] = datetime.fromtimestamp(st["next_allowed_at"]).isoformat()
     else:
         result[acct] = fresh
+    result[acct]["email"] = cc.account_email(HOME, acct)
 
-# Atomic write of the limits file so readers (the dashboard API) never
-# see a half-written JSON document.
+try:
+    cc.save_state(state)
+except Exception as e:
+    log(f"could not save state: {e}")
+
 tmp_out = OUTPUT + ".tmp"
 with open(tmp_out, "w") as f:
     json.dump(result, f)
@@ -280,5 +210,15 @@ try:
 except Exception:
     pass
 
-print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Limits written to {OUTPUT}")
+# Keep email on untouched accounts too.
+for a in ("1", "2", "3"):
+    result.setdefault(a, {"error": "no data"})
+    if "email" not in result[a]:
+        result[a]["email"] = cc.account_email(HOME, a)
+
+summary = []
+for a in accts:
+    e = result[a]
+    summary.append(f"{a}:" + ("ok" if "error" not in e else "ERR"))
+print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Limits written to {OUTPUT} ({' '.join(summary)})")
 PYEOF

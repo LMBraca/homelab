@@ -1,0 +1,16 @@
+# Session warmer schedule. Times are local America/Tijuana.
+# A fresh 5-hour window is started at ANCHOR on any idle account,
+# then again shortly after each reset, until QUIET_START.
+# Nothing is started in [QUIET_START, ANCHOR), so the ANCHOR window always lands.
+ANCHOR=04:00
+QUIET_START=23:00
+# IDEAS=on: each start runs the software idea generator instead of a plain "hi".
+# IDEAS=off: plain pings only.
+IDEAS=on
+# With IDEAS=on, an account whose weekly usage is at or above this percent gets a plain ping instead
+# (each idea run costs a few percent of the weekly limit).
+IDEAS_WEEKLY_MAX=85
+# With IDEAS=on, at most this many idea runs per account per calendar day, on the first
+# session start at or after IDEAS_EARLIEST (local). Every other start is a plain "hi".
+IDEAS_PER_ACCOUNT_PER_DAY=1
+IDEAS_EARLIEST=17:00
