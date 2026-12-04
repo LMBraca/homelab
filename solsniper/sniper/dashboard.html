@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>solsniper</title>
+<style>
+/* ---------------------------------------------------------------------
+   Palette: the validated reference instance. Categorical slot 1 (blue) is
+   the only series hue used - every chart here shows ONE measure, so extra
+   hues would imply distinctions that do not exist. Status colours are
+   reserved and always ship with a text label, never colour alone.
+   --------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --plane:        #f9f9f7;
+  --surface:      #fcfcfb;
+  --surface-2:    #f4f4f1;
+  --ink:          #0b0b0b;
+  --ink-2:        #52514e;
+  --muted:        #898781;
+  --grid:         #e1e0d9;
+  --baseline:     #c3c2b7;
+  --hairline:     rgba(11,11,11,0.10);
+
+  --series-1:     #2a78d6;
+  --series-1-soft: rgba(42,120,214,0.14);
+  --seq-250:      #86b6ef;
+  --seq-350:      #5598e7;
+  --seq-450:      #2a78d6;
+  --seq-550:      #1c5cab;
+
+  --good:         #0ca30c;
+  --warning:      #fab219;
+  --serious:      #ec835a;
+  --critical:     #d03b3b;
+  --good-text:    #006300;
+
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --plane:      #0d0d0d;
+    --surface:    #1a1a19;
+    --surface-2:  #232321;
+    --ink:        #ffffff;
+    --ink-2:      #c3c2b7;
+    --muted:      #898781;
+    --grid:       #2c2c2a;
+    --baseline:   #383835;
+    --hairline:   rgba(255,255,255,0.10);
+    --series-1:   #3987e5;
+    --series-1-soft: rgba(57,135,229,0.18);
+    --seq-250:    #184f95;
+    --seq-350:    #256abf;
+    --seq-450:    #3987e5;
+    --seq-550:    #6da7ec;
+    --good-text:  #0ca30c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --plane:      #0d0d0d;
+  --surface:    #1a1a19;
+  --surface-2:  #232321;
+  --ink:        #ffffff;
+  --ink-2:      #c3c2b7;
+  --muted:      #898781;
+  --grid:       #2c2c2a;
+  --baseline:   #383835;
+  --hairline:   rgba(255,255,255,0.10);
+  --series-1:   #3987e5;
+  --series-1-soft: rgba(57,135,229,0.18);
+  --seq-250:    #184f95;
+  --seq-350:    #256abf;
+  --seq-450:    #3987e5;
+  --seq-550:    #6da7ec;
+  --good-text:  #0ca30c;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--plane); color: var(--ink);
+  font-family: var(--font); font-size: 14px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 20px 64px; }
+
+h1 { font-size: 19px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 14px; font-weight: 650; margin: 0 0 2px; letter-spacing: -0.005em; }
+.sub { font-size: 12.5px; color: var(--ink-2); margin: 0; }
+a { color: var(--series-1); }
+:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+/* ---- header ---- */
+header {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--hairline);
+}
+header .grow { flex: 1; }
+.badge {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 4px; background: var(--surface-2); color: var(--ink-2);
+  border: 1px solid var(--hairline); white-space: nowrap;
+}
+.badge.live { color: #fff; background: var(--critical); border-color: transparent; }
+.badge.paper { color: var(--series-1); border-color: currentColor; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+.dot.on { background: var(--good); }
+.dot.stale { background: var(--warning); }
+.dot.off { background: var(--critical); }
+button {
+  font: inherit; font-size: 12.5px; padding: 5px 11px; border-radius: 6px;
+  border: 1px solid var(--hairline); background: var(--surface); color: var(--ink);
+  cursor: pointer;
+}
+button:hover { background: var(--surface-2); }
+
+/* ---- cards ---- */
+.card {
+  background: var(--surface); border: 1px solid var(--hairline);
+  border-radius: 10px; padding: 16px 18px; margin-bottom: 14px;
+}
+.card-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.card-head .grow { flex: 1; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* ---- stat tiles ---- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; padding: 13px 15px; }
+.tile .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.tile .v { font-size: 25px; font-weight: 600; margin: 5px 0 1px; letter-spacing: -0.02em; }
+.tile .d { font-size: 11.5px; color: var(--ink-2); }
+.pos { color: var(--good-text); }
+.neg { color: var(--critical); }
+
+/* ---- tables ---- */
+.tbl-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: none; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: var(--surface-2); }
+.mono { font-family: var(--mono); font-size: 11.5px; }
+
+/* ---- chips ---- */
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px;
+  letter-spacing: 0.03em; white-space: nowrap;
+}
+.chip.pass    { color: var(--good-text);  background: color-mix(in srgb, var(--good) 14%, transparent); }
+.chip.reject  { color: var(--critical);   background: color-mix(in srgb, var(--critical) 14%, transparent); }
+.chip.flag    { color: var(--serious);    background: color-mix(in srgb, var(--serious) 18%, transparent); }
+.chip.skip    { color: var(--muted);      background: var(--surface-2); }
+
+/* ---- charts ---- */
+.chart-wrap { position: relative; }
+svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.ax-text { font-size: 10.5px; fill: var(--muted); font-family: var(--font); }
+.ax-text.tab { font-variant-numeric: tabular-nums; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.baseline { stroke: var(--baseline); stroke-width: 1; }
+.eq-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.eq-area { fill: var(--series-1-soft); }
+.eq-start { stroke: var(--baseline); stroke-width: 1; stroke-dasharray: 3 3; }
+.crosshair { stroke: var(--baseline); stroke-width: 1; }
+.hit { fill: transparent; }
+.tooltip {
+  position: absolute; pointer-events: none; z-index: 5;
+  background: var(--surface); border: 1px solid var(--hairline);
+  border-radius: 7px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.14); min-width: 130px;
+  transform: translate(-50%, -100%);
+}
+.tooltip .t-k { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.tooltip .t-v { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tooltip .t-r { display: flex; justify-content: space-between; gap: 14px; }
+
+/* ---- funnel / bars ---- */
+.bars { display: flex; flex-direction: column; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: 132px 1fr 74px; gap: 10px; align-items: center; }
+.bar-row .lbl { font-size: 12px; color: var(--ink-2); }
+.bar-track { background: var(--surface-2); border-radius: 4px; height: 20px; position: relative; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; transition: width .25s ease; }
+.bar-row .val { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.bar-row .val small { color: var(--muted); }
+
+/* ---- phase gates ---- */
+.gate-row { display: flex; align-items: baseline; gap: 9px; padding: 4px 0; font-size: 12.5px; }
+.gate-row .nm { flex: 1; color: var(--ink-2); }
+.gate-row .dt { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.phase-block { margin-bottom: 12px; }
+.phase-block h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+
+/* ---- detail drawer ---- */
+.detail { background: var(--surface-2); border-top: 1px solid var(--hairline); }
+.detail td { white-space: normal; padding: 12px 14px; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 12px; }
+.kv { font-size: 12px; }
+.kv .k { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.kv .v { font-variant-numeric: tabular-nums; word-break: break-all; }
+
+.empty { color: var(--muted); font-size: 12.5px; padding: 14px 0; text-align: center; }
+.note { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+.banner { border-radius: 9px; padding: 12px 15px; margin-bottom: 14px; font-size: 13px; border: 1px solid; }
+.banner.critical { color: var(--critical); border-color: var(--critical); background: color-mix(in srgb, var(--critical) 8%, transparent); }
+.banner.info { color: var(--ink-2); border-color: var(--hairline); background: var(--surface); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>solsniper</h1>
+  <span class="badge" id="modeBadge">-</span>
+  <span class="badge" id="phaseBadge">-</span>
+  <span class="grow"></span>
+  <span class="sub" id="liveDot"><span class="dot off"></span>connecting</span>
+  <button id="themeBtn" title="Toggle theme">◐</button>
+  <button id="csvBtn">Export CSV</button>
+</header>
+
+<div id="banners"></div>
+<div class="tiles" id="tiles"></div>
+
+<!-- ============ MONEY GRAPH ============ -->
+<div class="card">
+  <div class="card-head">
+    <div class="grow">
+      <h2>Bankroll</h2>
+      <p class="sub" id="eqSub">Cumulative balance after every closed trade.</p>
+    </div>
+  </div>
+  <div class="chart-wrap" id="eqWrap">
+    <svg class="chart" id="eqChart" viewBox="0 0 900 300" preserveAspectRatio="none" role="img"
+         aria-label="Bankroll over time"></svg>
+    <div class="tooltip" id="eqTip" hidden></div>
+  </div>
+  <p class="note" id="eqNote"></p>
+</div>
+
+<div class="grid2">
+  <!-- ============ FUNNEL ============ -->
+  <div class="card">
+    <div class="card-head"><div class="grow">
+      <h2>Decision funnel</h2>
+      <p class="sub">Every launch seen, and how far it got.</p>
+    </div></div>
+    <div class="bars" id="funnel"></div>
+    <p class="note" id="funnelNote"></p>
+  </div>
+
+  <!-- ============ REJECTIONS ============ -->
+  <div class="card">
+    <div class="card-head"><div class="grow">
+      <h2>Why tokens were rejected</h2>
+      <p class="sub">The gate that ended each evaluation.</p>
+    </div></div>
+    <div class="bars" id="rejections"></div>
+    <p class="note" id="rejNote"></p>
+  </div>
+</div>
+
+<div class="grid2">
+  <!-- ============ PHASE / ETA ============ -->
+  <div class="card">
+    <div class="card-head"><div class="grow">
+      <h2>The $100 journey</h2>
+      <p class="sub">Real money is only funded after Phase 2 clears.</p>
+    </div></div>
+    <div id="eta"></div>
+    <div id="phaseGates" style="margin-top:14px"></div>
+  </div>
+
+  <!-- ============ FRICTION ============ -->
+  <div class="card">
+    <div class="card-head"><div class="grow">
+      <h2>What a trade costs</h2>
+      <p class="sub" id="fricSub"></p>
+    </div></div>
+    <div class="tbl-scroll"><table id="friction"></table></div>
+    <p class="note">A take-profit target whose required win rate sits above a
+      plausible 25-40% band cannot be traded profitably at this size.</p>
+    <div class="tbl-scroll" style="margin-top:8px"><table id="breakeven"></table></div>
+  </div>
+</div>
+
+<!-- ============ OPEN POSITIONS ============ -->
+<div class="card">
+  <div class="card-head"><div class="grow">
+    <h2>Open positions</h2>
+    <p class="sub">Live holdings and their state.</p>
+  </div></div>
+  <div class="tbl-scroll"><table id="positions"></table></div>
+</div>
+
+<!-- ============ DECISION FEED ============ -->
+<div class="card">
+  <div class="card-head"><div class="grow">
+    <h2>Decision log</h2>
+    <p class="sub">Every evaluation the bot has made. Click a row for the full gate-by-gate record.</p>
+  </div></div>
+  <div class="tbl-scroll"><table id="decisions"></table></div>
+</div>
+
+<!-- ============ TRADES ============ -->
+<div class="card">
+  <div class="card-head"><div class="grow">
+    <h2>Closed trades</h2>
+    <p class="sub">Every completed round trip.</p>
+  </div></div>
+  <div class="tbl-scroll"><table id="trades"></table></div>
+</div>
+
+<!-- ============ GATE CALIBRATION ============ -->
+<div class="card">
+  <div class="card-head"><div class="grow">
+    <h2>Were the gates right?</h2>
+    <p class="sub">What the tokens actually did after we judged them. A gate whose
+      rejects rarely rug and often double is costing money; one whose rejects mostly
+      rug is doing its job.</p>
+  </div></div>
+  <div id="calib"></div>
+</div>
+
+<!-- ============ GATE FIRING ============ -->
+<div class="card">
+  <div class="card-head"><div class="grow">
+    <h2>Gate activity</h2>
+    <p class="sub">Which rules are load-bearing. A gate that never fires is redundant or mis-thresholded.</p>
+  </div></div>
+  <div class="tbl-scroll"><table id="gates"></table></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="grow"><h2>Running configuration</h2></div></div>
+  <div class="detail-grid" id="cfg"></div>
+</div>
+
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const POLL_MS = 5000;
+let STATE = null, expanded = null;
+
+// ---- formatting -----------------------------------------------------
+const usd = (n, d=2) => (n == null || isNaN(n)) ? "-" :
+  (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:d, maximumFractionDigits:d});
+const pct = (n, d=1) => (n == null || isNaN(n)) ? "-" : n.toFixed(d) + "%";
+const num = (n) => (n == null || isNaN(n)) ? "-" : n.toLocaleString();
+const sig = (n, d=3) => (n == null || isNaN(n)) ? "-" : (n >= 0 ? "+" : "") + n.toFixed(d);
+const short = (m) => m ? m.slice(0,4) + "…" + m.slice(-4) : "-";
+const ago = (t) => {
+  if (!t) return "-";
+  const s = Math.max(0, Date.now()/1000 - t);
+  if (s < 60) return Math.round(s) + "s ago";
+  if (s < 3600) return Math.round(s/60) + "m ago";
+  if (s < 86400) return (s/3600).toFixed(1) + "h ago";
+  return (s/86400).toFixed(1) + "d ago";
+};
+const dur = (s) => s == null ? "-" : s < 90 ? Math.round(s)+"s" : s < 5400 ? (s/60).toFixed(1)+"m" : (s/3600).toFixed(1)+"h";
+const hrs = (h) => {
+  if (h == null) return null;
+  if (h < 1) return Math.round(h*60) + " min";
+  if (h < 48) return h.toFixed(1) + " hours";
+  return (h/24).toFixed(1) + " days";
+};
+
+// ---- theme ----------------------------------------------------------
+$("themeBtn").onclick = () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : cur === "light" ? null : "dark";
+  if (next) document.documentElement.setAttribute("data-theme", next);
+  else document.documentElement.removeAttribute("data-theme");
+  try { next ? localStorage.setItem("theme", next) : localStorage.removeItem("theme"); } catch (e) {}
+  if (STATE) drawEquity(STATE);
+};
+try { const t = localStorage.getItem("theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+$("csvBtn").onclick = () => {
+  const m = STATE ? STATE.meta.mode : "paper";
+  window.location = "/api/trades.csv?mode=" + encodeURIComponent(m);
+};
+
+// ---- poll -----------------------------------------------------------
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (!r.ok) {
+      const b = await r.json().catch(() => ({}));
+      setLive("off", b.cold_start ? "waiting for first data" : "error " + r.status);
+      return;
+    }
+    STATE = await r.json();
+    render(STATE);
+  } catch (e) {
+    setLive("off", "disconnected");
+  }
+}
+function setLive(cls, text) {
+  $("liveDot").innerHTML = '<span class="dot ' + cls + '"></span>' + text;
+}
+
+// ---- render ---------------------------------------------------------
+function render(s) {
+  const hb = s.meta.last_heartbeat;
+  const stale = hb && (Date.now()/1000 - hb) > 420;
+  setLive(stale ? "stale" : "on", stale ? "engine quiet " + ago(hb) : "live");
+
+  $("modeBadge").textContent = s.meta.mode;
+  $("modeBadge").className = "badge " + (s.meta.mode === "live" ? "live" : "paper");
+  $("phaseBadge").textContent = "Phase " + s.phase.current;
+
+  banners(s); tiles(s); drawEquity(s); funnel(s); rejections(s);
+  eta(s); phaseGates(s); friction(s); calibration(s);
+  positions(s); decisions(s); trades(s); gatesTable(s); cfgPanel(s);
+}
+
+function banners(s) {
+  const out = [];
+  if (s.halt) {
+    out.push('<div class="banner critical"><strong>HALTED &mdash; ' + s.halt.reason +
+      '</strong><br>' + (s.halt.detail || "") +
+      '<br><span class="mono">docker compose exec solsniper python -m sniper.cli clear-halt --mode ' +
+      s.meta.mode + '</span></div>');
+  }
+  const L = (s.meta.listener) || {};
+  if (L.rate_limited > 0 && !L.connected_at) {
+    out.push('<div class="banner critical"><strong>LISTENER DOWN &mdash; rate limited</strong><br>' +
+      'The websocket has been refused ' + num(L.rate_limited) + ' times and has never connected. ' +
+      'No new launches are being seen; every counter below is frozen.<br>' +
+      '<span class="mono">events seen: ' + num(L.events) + '</span> &mdash; a firehose subscription ' +
+      'is almost certainly over your provider\x27s free-tier limit.</div>');
+  } else if (L.events > 0 && L.launches === 0) {
+    out.push('<div class="banner critical"><strong>Listener connected but capturing nothing.</strong> ' +
+      num(L.events) + ' events, 0 launches &mdash; the venue markers may no longer match.</div>');
+  }
+  if (s.meta.mode === "paper") {
+    out.push('<div class="banner info">Paper mode. Real prices, simulated fills, ' +
+      '<strong>no wallet is read</strong> &mdash; there is no path from here to a real transaction.</div>');
+  }
+  $("banners").innerHTML = out.join("");
+}
+
+function tiles(s) {
+  const b = s.bankroll, st = s.stats;
+  const pnlCls = b.realised_pnl > 0 ? "pos" : b.realised_pnl < 0 ? "neg" : "";
+  const wr = st.win_rate_ci
+    ? pct(st.win_rate_ci[0]*100,0) + "-" + pct(st.win_rate_ci[1]*100,0) + " at 95%"
+    : "no closed trades";
+  const ex = st.expectancy_ci
+    ? (st.expectancy_significant ? "clear of zero" : "not clear of zero yet")
+    : "needs more trades";
+  $("tiles").innerHTML = [
+    tile("Bankroll", usd(b.current), "started at " + usd(b.starting,0)),
+    tile("Realised P&L", usd(b.realised_pnl), st.n + " closed trades", pnlCls),
+    tile("Expectancy", sig(st.expectancy_r), ex + " / trade"),
+    tile("Win rate", st.n ? pct(st.win_rate*100) : "-", wr),
+    tile("Launches seen", num(s.funnel.seen), s.eta.launches_per_hour
+      ? s.eta.launches_per_hour.toFixed(0) + "/hour" : "measuring rate"),
+    tile("Passed gates", num(s.funnel.passed), s.funnel.evaluated
+      ? pct(s.funnel.passed / s.funnel.evaluated * 100, 2) + " of " + num(s.funnel.evaluated) : "none evaluated"),
+  ].join("");
+}
+function tile(k, v, d, cls) {
+  return '<div class="tile"><div class="k">' + k + '</div><div class="v ' +
+    (cls||"") + '">' + v + '</div><div class="d">' + d + '</div></div>';
+}
+
+// ---- equity curve ---------------------------------------------------
+function drawEquity(s) {
+  const svg = $("eqChart"), tip = $("eqTip");
+  const pts = s.equity || [];
+  const W = 900, H = 300, L = 62, R = 16, T = 16, B = 34;
+  const iw = W - L - R, ih = H - T - B;
+
+  const vals = pts.map(p => p.balance);
+  let lo = Math.min(...vals, s.bankroll.starting);
+  let hi = Math.max(...vals, s.bankroll.starting);
+  if (hi - lo < 1e-6) { lo -= 5; hi += 5; }
+  const padv = (hi - lo) * 0.12; lo -= padv; hi += padv;
+  const t0 = pts[0].t, t1 = pts[pts.length-1].t;
+  const span = (t1 - t0) || 1;
+
+  const X = (t) => L + ((t - t0) / span) * iw;
+  const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * ih;
+
+  // Ticks that name values the chart actually reaches.
+  const ticks = [];
+  for (let i = 0; i <= 4; i++) ticks.push(lo + (hi - lo) * i / 4);
+
+  let g = "";
+  ticks.forEach(v => {
+    const y = Y(v);
+    g += '<line class="gridline" x1="'+L+'" y1="'+y.toFixed(1)+'" x2="'+(W-R)+'" y2="'+y.toFixed(1)+'"/>';
+    g += '<text class="ax-text tab" x="'+(L-9)+'" y="'+(y+3.5).toFixed(1)+'" text-anchor="end">'+usd(v,0)+'</text>';
+  });
+  // Starting balance reference - the line that says "even".
+  const ys = Y(s.bankroll.starting);
+  g += '<line class="eq-start" x1="'+L+'" y1="'+ys.toFixed(1)+'" x2="'+(W-R)+'" y2="'+ys.toFixed(1)+'"/>';
+
+  const d = pts.map((p,i) => (i?"L":"M") + X(p.t).toFixed(1) + "," + Y(p.balance).toFixed(1)).join(" ");
+  const area = d + " L" + X(t1).toFixed(1) + "," + Y(lo).toFixed(1) +
+               " L" + X(t0).toFixed(1) + "," + Y(lo).toFixed(1) + " Z";
+
+  let marks = "";
+  if (pts.length <= 60) {
+    pts.forEach((p,i) => { if (i) marks +=
+      '<circle cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.balance).toFixed(1)+'" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/>'; });
+  }
+
+  const fmtT = (t) => new Date(t*1000).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  g += '<text class="ax-text" x="'+L+'" y="'+(H-10)+'">'+fmtT(t0)+'</text>';
+  g += '<text class="ax-text" x="'+(W-R)+'" y="'+(H-10)+'" text-anchor="end">'+fmtT(t1)+'</text>';
+  g += '<line class="baseline" x1="'+L+'" y1="'+(T+ih)+'" x2="'+(W-R)+'" y2="'+(T+ih)+'"/>';
+
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  svg.innerHTML = g +
+    '<path class="eq-area" d="'+area+'"/>' +
+    '<path class="eq-line" d="'+d+'"/>' + marks +
+    '<line class="crosshair" id="eqCross" x1="0" y1="'+T+'" x2="0" y2="'+(T+ih)+'" style="display:none"/>' +
+    '<rect class="hit" x="'+L+'" y="'+T+'" width="'+iw+'" height="'+ih+'"/>';
+
+  // Crosshair + tooltip: an SVG chart is interactive by default.
+  const hit = svg.querySelector(".hit"), cross = svg.querySelector("#eqCross");
+  hit.onmousemove = (e) => {
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) / r.width * W;
+    let best = 0, bd = Infinity;
+    pts.forEach((p,i) => { const dd = Math.abs(X(p.t) - sx); if (dd < bd) { bd = dd; best = i; } });
+    const p = pts[best];
+    cross.style.display = ""; cross.setAttribute("x1", X(p.t)); cross.setAttribute("x2", X(p.t));
+    tip.hidden = false;
+    tip.style.left = (X(p.t) / W * r.width) + "px";
+    tip.style.top  = (Y(p.balance) / H * r.height - 10) + "px";
+    tip.innerHTML =
+      '<div class="t-r"><span class="t-k">balance</span><span class="t-v">'+usd(p.balance)+'</span></div>' +
+      (p.mint ? '<div class="t-r"><span class="t-k">trade</span><span class="t-v">'+sig(p.pnl,2)+'</span></div>' +
+                '<div class="t-r"><span class="t-k">token</span><span class="t-v mono">'+short(p.mint)+'</span></div>' +
+                '<div class="t-r"><span class="t-k">exit</span><span class="t-v">'+(p.exit_reason||"-")+'</span></div>'
+              : '<div class="t-r"><span class="t-k">status</span><span class="t-v">opening balance</span></div>') +
+      '<div class="t-r"><span class="t-k">when</span><span class="t-v">'+ago(p.t)+'</span></div>';
+  };
+  hit.onmouseleave = () => { tip.hidden = true; cross.style.display = "none"; };
+
+  $("eqSub").textContent = s.stats.n
+    ? "Cumulative balance after each of " + s.stats.n + " closed trades."
+    : "No trades closed yet — the line sits at the opening balance.";
+  $("eqNote").textContent = s.stats.n
+    ? "Fees paid: " + usd(s.stats.total_fees_usd) + " · profit factor: " +
+      (s.stats.profit_factor ? s.stats.profit_factor.toFixed(2) : "no losses yet") +
+      " · best " + sig(s.stats.max_win_r,2) + "R / worst " + sig(s.stats.max_loss_r,2) + "R"
+    : "This chart fills in once tokens start passing the gates.";
+}
+
+// ---- funnel ---------------------------------------------------------
+function funnel(s) {
+  const f = s.funnel;
+  // Ordinal ramp: one hue, stepping darker down the funnel. Light-mode steps
+  // stay at 250 or darker so every bar clears 2:1 on the surface.
+  const steps = [
+    ["Launches seen", f.seen, "var(--seq-250)"],
+    ["Evaluated",     f.evaluated, "var(--seq-350)"],
+    ["Passed gates",  f.passed, "var(--seq-450)"],
+    ["Traded",        f.traded, "var(--seq-550)"],
+  ];
+  const max = Math.max(f.seen, 1);
+  $("funnel").innerHTML = steps.map(([lbl, v, col]) => {
+    const w = Math.max(v / max * 100, v > 0 ? 1.5 : 0);
+    const rel = f.seen ? " <small>" + (v / f.seen * 100).toFixed(v/f.seen < 0.01 ? 2 : 1) + "%</small>" : "";
+    return '<div class="bar-row"><div class="lbl">'+lbl+'</div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:'+w+'%;background:'+col+'"></div></div>' +
+      '<div class="val">'+num(v)+rel+'</div></div>';
+  }).join("");
+  $("funnelNote").textContent = f.evaluated
+    ? "Not every launch is evaluated: some are still inside the " + s.config.min_age_s +
+      "s maturation window, some expired past " + Math.round(s.config.max_age_s/60) + " minutes."
+    : "Launches become eligible for evaluation after " + s.config.min_age_s + " seconds.";
+}
+
+// ---- rejections -----------------------------------------------------
+function rejections(s) {
+  const r = s.rejections || [];
+  if (!r.length) { $("rejections").innerHTML = '<div class="empty">No evaluations recorded yet.</div>';
+    $("rejNote").textContent = ""; return; }
+  const max = r[0].count || 1;
+  $("rejections").innerHTML = r.slice(0,12).map(x => {
+    const w = Math.max(x.count / max * 100, 1.5);
+    return '<div class="bar-row"><div class="lbl mono">'+x.gate+'</div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:'+w+'%;background:var(--series-1)"></div></div>' +
+      '<div class="val">'+num(x.count)+' <small>'+x.pct.toFixed(0)+'%</small></div></div>';
+  }).join("");
+  $("rejNote").textContent = "Top reason: " + r[0].gate + " (" + r[0].pct.toFixed(0) +
+    "% of rejections). If a safety gate dominates, the fix is usually to wait longer before evaluating — not to lower it.";
+}
+
+// ---- ETA ------------------------------------------------------------
+function eta(s) {
+  const e = s.eta, p = s.phase;
+  const rows = [];
+  if (p.current >= 3) {
+    rows.push('<div class="banner info" style="margin:0 0 10px"><strong>Phase 2 is clear.</strong> ' +
+      'Funding the $100 is now a decision, not a wait.</div>');
+  } else {
+    const t1 = hrs(e.hours_to_phase1), t2 = hrs(e.hours_to_phase2);
+    const lo = hrs(e.hours_to_phase2_low), hi = hrs(e.hours_to_phase2_high);
+    rows.push('<div class="kv" style="margin-bottom:10px"><div class="k">Estimated time to fund real money</div><div class="v" style="font-size:22px;font-weight:600">' +
+      (t2 ? t2 : "not yet estimable") + '</div></div>');
+    // A point estimate off a handful of passes implies precision that is not
+    // there, so the Poisson range is shown beside it.
+    if (lo && hi) rows.push('<p class="sub" style="margin-bottom:10px">Range ' +
+      lo + ' to ' + hi + ' &mdash; from only ' + num(e.sample_passes) +
+      ' passes so far. This narrows as more accumulate.</p>');
+    if (e.blocked_by) rows.push('<p class="sub" style="margin-bottom:10px">' + e.blocked_by + '</p>');
+    rows.push('<div class="detail-grid">' +
+      kv("Observed", e.observed_hours ? e.observed_hours.toFixed(1) + " h of data" : "just started") +
+      kv("Launch rate", e.launches_per_hour ? e.launches_per_hour.toFixed(0) + " / hour" : "measuring") +
+      kv("Pass rate", e.pass_rate != null ? pct(e.pass_rate*100, 2) + " of launches" : "need 50+ launches") +
+      kv("Passes", e.passes_per_hour ? e.passes_per_hour.toFixed(1) + " / hour" : "none yet") +
+      kv("Looks per launch", e.evals_per_launch ? e.evals_per_launch.toFixed(1) + "x" : "-") +
+      kv("Still needed", num(e.need_launches) + " launches &middot; " + num(e.need_trades) + " trades") +
+      '</div>');
+    if (t1 && e.need_launches > 0) rows.push('<p class="sub">Phase 1 (' +
+      num(p.targets.p1_launches) + ' launches recorded) in about ' + t1 + '.</p>');
+  }
+  $("eta").innerHTML = rows.join("");
+}
+function kv(k, v) { return '<div class="kv"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>'; }
+
+function phaseGates(s) {
+  const byPhase = {};
+  s.phase.gates.forEach(g => { (byPhase[g.phase] = byPhase[g.phase] || []).push(g); });
+  $("phaseGates").innerHTML = Object.keys(byPhase).map(ph => {
+    const gs = byPhase[ph], done = gs.every(g => g.passed);
+    return '<div class="phase-block"><h3>Phase ' + ph + (done ? " — complete" : "") + '</h3>' +
+      gs.map(g => '<div class="gate-row">' +
+        '<span class="chip ' + (g.passed ? "pass" : "skip") + '">' + (g.passed ? "PASS" : "PENDING") + '</span>' +
+        '<span class="nm">' + g.name + '</span><span class="dt">' + g.detail + '</span></div>').join("") +
+      '</div>';
+  }).join("");
+}
+
+// ---- friction -------------------------------------------------------
+function friction(s) {
+  const f = s.friction;
+  $("fricSub").textContent = "Round trip on a " + usd(s.bankroll.position_size) +
+    " position: " + pct(f.round_trip_pct, 2) + " of the position, so it must move " +
+    "+" + f.breakeven_move_pct.toFixed(1) + "% just to break even.";
+  $("friction").innerHTML =
+    '<thead><tr><th>Cost</th><th class="num">USD</th><th class="num">% of position</th></tr></thead><tbody>' +
+    f.itemised.map(i => '<tr><td>'+i.label+'</td><td class="num">'+usd(i.usd,4)+
+      '</td><td class="num">'+pct(i.pct,2)+'</td></tr>').join("") + '</tbody>';
+  $("breakeven").innerHTML =
+    '<thead><tr><th>Take-profit target</th><th class="num">Win rate needed</th><th>Achievable?</th></tr></thead><tbody>' +
+    f.breakeven_win_rates.map(b => {
+      const w = b.win_rate_needed;
+      const ok = w != null && w <= 40;
+      return '<tr><td class="num">+'+b.take_profit_pct+'%</td><td class="num">' +
+        (w == null ? "impossible" : pct(w,1)) + '</td><td><span class="chip ' +
+        (ok ? "pass" : "reject") + '">' + (ok ? "PLAUSIBLE" : "OUT OF REACH") + '</span></td></tr>';
+    }).join("") + '</tbody>';
+}
+
+// ---- tables ---------------------------------------------------------
+function positions(s) {
+  const p = s.positions || [];
+  if (!p.length) { $("positions").innerHTML =
+    '<tbody><tr><td class="empty">No open positions.</td></tr></tbody>'; return; }
+  $("positions").innerHTML =
+    '<thead><tr><th>Token</th><th>State</th><th class="num">Entry</th><th class="num">Banked</th>' +
+    '<th class="num">Fees</th><th class="num">Ladder</th><th class="num">Held</th></tr></thead><tbody>' +
+    p.map(x => '<tr><td class="mono">'+short(x.mint)+'</td><td><span class="chip skip">'+x.state+'</span></td>' +
+      '<td class="num">'+usd(x.entry_usd)+'</td><td class="num">'+usd(x.realised_usd)+'</td>' +
+      '<td class="num">'+usd(x.fees_usd,3)+'</td><td class="num">'+x.ladder_steps+'</td>' +
+      '<td class="num">'+dur(Date.now()/1000 - x.opened_at)+'</td></tr>').join("") + '</tbody>';
+}
+
+function decisions(s) {
+  const d = s.decisions || [];
+  if (!d.length) { $("decisions").innerHTML =
+    '<tbody><tr><td class="empty">No evaluations yet. Launches are evaluated once they are ' +
+    s.config.min_age_s + 's old.</td></tr></tbody>'; return; }
+  $("decisions").innerHTML =
+    '<thead><tr><th>When</th><th>Token</th><th>Venue</th><th class="num">Age</th>' +
+    '<th>Verdict</th><th>Decided by</th></tr></thead><tbody>' +
+    d.map(x => {
+      const chip = x.verdict === "pass"
+        ? '<span class="chip pass">PASS' + (x.size_mult < 1 ? " ×" + x.size_mult.toFixed(2) : "") + '</span>'
+        : '<span class="chip reject">REJECT</span>';
+      const by = x.decided_by.length
+        ? x.decided_by.map(g => '<span class="mono">' + g.gate + '</span>').join(", ")
+        : '<span class="sub">all gates passed</span>';
+      const row = '<tr class="clickable" data-mint="'+x.mint+'">' +
+        '<td>'+ago(x.at)+'</td><td class="mono">'+short(x.mint)+'</td>' +
+        '<td>'+(x.venue||"-")+'</td><td class="num">'+dur(x.age_s)+'</td>' +
+        '<td>'+chip+'</td><td>'+by+'</td></tr>';
+      return row + (expanded === x.mint ? detailRow(x.mint) : "");
+    }).join("") + '</tbody>';
+  $("decisions").querySelectorAll("tr.clickable").forEach(tr => {
+    tr.onclick = async () => {
+      const m = tr.dataset.mint;
+      expanded = (expanded === m) ? null : m;
+      decisions(STATE);
+      if (expanded) loadDetail(expanded);
+    };
+  });
+}
+function detailRow(mint) {
+  return '<tr class="detail" id="det-'+mint+'"><td colspan="6"><div class="empty">loading…</div></td></tr>';
+}
+async function loadDetail(mint) {
+  const cell = document.querySelector("#det-" + CSS.escape(mint) + " td");
+  if (!cell) return;
+  try {
+    const r = await fetch("/api/decision/" + mint);
+    const d = await r.json();
+    const sn = d.snapshot || {};
+    const mf = sn.mint_facts || {}, mk = sn.market || {}, ho = sn.holders || {},
+          bu = sn.bundle || {}, de = sn.deployer || {};
+    let html = '<div class="detail-grid">' +
+      kv("Mint", '<span class="mono">'+mint+'</span>') +
+      kv("Deployer", '<span class="mono">'+(de.address ? short(de.address) : "unknown")+'</span>') +
+      kv("Token program", mf.program && mf.program.startsWith("TokenzQd") ? "Token-2022" : "SPL Token") +
+      kv("Decimals / supply", (mf.decimals != null ? mf.decimals : "-") + " / " + num(mf.supply)) +
+      kv("Mint authority", mf.mint_authority ? "LIVE" : "revoked") +
+      kv("Freeze authority", mf.freeze_authority ? "LIVE" : "revoked") +
+      kv("Extensions", (mf.extensions && mf.extensions.length) ? mf.extensions.join(", ") : "none") +
+      kv("Price", mk.price_usd ? "$" + Number(mk.price_usd).toPrecision(4) : "-") +
+      kv("Depth (probed)", mk.liquidity_usd ? usd(mk.liquidity_usd, 0) : "-") +
+      kv("Exit impact", mk.exit_price_impact_bps != null ? mk.exit_price_impact_bps + " bps" : "-") +
+      kv("Round trip", mk.round_trip_return_pct != null ? pct(mk.round_trip_return_pct) : "not priced") +
+      kv("Top 1 / top 10", ho.available ? pct(ho.top1_share_pct) + " / " + pct(ho.top10_share_pct) : "unavailable") +
+      kv("Holders", ho.holder_count || "not counted") +
+      kv("Bundle held", bu.analysed ? pct(bu.bundle_still_held_pct) + " of " + pct(bu.bundle_bought_pct) + " bought" : (bu.note || "not analysed")) +
+      kv("Deployer age", de.funded_within_h != null ? de.funded_within_h.toFixed(1) + " h" : "unknown") +
+      kv("Stages reached", (sn.stages_completed != null ? sn.stages_completed : "-") + " of 5") +
+      '</div>';
+    html += '<table><thead><tr><th>Gate</th><th>Outcome</th><th>Reason</th>' +
+      '<th>Observed</th><th>Limit</th></tr></thead><tbody>' +
+      (d.gates || []).map(g => '<tr><td class="mono">'+g.gate+'</td>' +
+        '<td><span class="chip '+(g.outcome==="reject"?"reject":g.outcome==="size_down"?"flag":g.outcome==="pass"?"pass":"skip")+'">' +
+        g.outcome.toUpperCase()+'</span></td><td>'+(g.reason||"")+'</td>' +
+        '<td class="mono">'+(g.observed||"")+'</td><td class="mono">'+(g.threshold||"")+'</td></tr>').join("") +
+      '</tbody></table>';
+    if (d.fills && d.fills.length) {
+      html += '<table style="margin-top:10px"><thead><tr><th>Fill</th><th class="num">SOL</th>' +
+        '<th class="num">Price</th><th class="num">Fee</th><th>Result</th></tr></thead><tbody>' +
+        d.fills.map(f => '<tr><td>'+f.side+'</td><td class="num">'+f.sol_amount.toFixed(6)+'</td>' +
+          '<td class="num">$'+Number(f.price_usd).toPrecision(4)+'</td><td class="num">'+usd(f.fee_usd,4)+'</td>' +
+          '<td>'+(f.success ? "ok" : "FAILED: " + (f.error||"")) +'</td></tr>').join("") + '</tbody></table>';
+    }
+    if (sn.errors && sn.errors.length) {
+      html += '<p class="note">Collection notes: ' + sn.errors.join(" · ") + '</p>';
+    }
+    cell.innerHTML = html;
+  } catch (e) {
+    cell.innerHTML = '<div class="empty">could not load detail</div>';
+  }
+}
+
+function trades(s) {
+  const t = (s.trades || []).slice().reverse();
+  if (!t.length) { $("trades").innerHTML =
+    '<tbody><tr><td class="empty">No closed trades yet.</td></tr></tbody>'; return; }
+  $("trades").innerHTML =
+    '<thead><tr><th>Closed</th><th>Token</th><th class="num">Entry</th><th class="num">Out</th>' +
+    '<th class="num">Fees</th><th class="num">P&amp;L</th><th class="num">R</th>' +
+    '<th class="num">Peak</th><th class="num">Held</th><th>Exit</th></tr></thead><tbody>' +
+    t.map(x => '<tr><td>'+ago(x.closed_at)+'</td><td class="mono">'+short(x.mint)+'</td>' +
+      '<td class="num">'+usd(x.entry_usd)+'</td><td class="num">'+usd(x.proceeds_usd)+'</td>' +
+      '<td class="num">'+usd(x.fees_usd,3)+'</td>' +
+      '<td class="num '+(x.pnl_usd>0?"pos":x.pnl_usd<0?"neg":"")+'">'+usd(x.pnl_usd)+'</td>' +
+      '<td class="num">'+sig(x.r_multiple,2)+'</td><td class="num">'+x.max_multiple.toFixed(2)+'x</td>' +
+      '<td class="num">'+dur(x.hold_s)+'</td><td>'+x.exit_reason+'</td></tr>').join("") + '</tbody>';
+}
+
+function calibration(s) {
+  const c = s.outcomes || {};
+  const st = c.stats || {};
+  if (!c.tracked) {
+    $("calib").innerHTML = '<div class="empty">No outcomes observed yet. Every token the bot ' +
+      'judges is re-priced at 5, 15, 30 and 60 minutes afterwards &mdash; the first ' +
+      'results land shortly after the first evaluation.</div>';
+    return;
+  }
+  const band = (b) => !b || !b.n ? '<span class="sub">none yet</span>' :
+    num(b.n) + ' tokens &middot; ' + b.rugged_pct.toFixed(0) + '% rugged &middot; median peak ' +
+    sig(b.median_peak_pct, 1) + '%';
+  let html = '<div class="detail-grid">' +
+    kv("Followed", num(st.tracked) + ' tokens, ' + num(st.observations) + ' price samples') +
+    kv("Gates passed", band(c.passed)) +
+    kv("Gates rejected", band(c.rejected)) +
+    '</div>';
+  const gates = Object.entries(c.by_reject_gate || {}).filter(([,b]) => b && b.n);
+  if (gates.length) {
+    html += '<div class="tbl-scroll"><table><thead><tr><th>Rejecting gate</th>' +
+      '<th class="num">n</th><th class="num">rugged</th><th class="num">median peak</th>' +
+      '<th class="num">hit +100%</th><th>Verdict</th></tr></thead><tbody>' +
+      gates.map(([g, b]) => {
+        const hit = (b.hit_rates && b.hit_rates["+100%"]) || 0;
+        const costing = b.rugged_pct < 25 && hit >= 20;
+        return '<tr><td class="mono">' + g + '</td><td class="num">' + num(b.n) +
+          '</td><td class="num">' + b.rugged_pct.toFixed(0) + '%</td>' +
+          '<td class="num">' + sig(b.median_peak_pct, 1) + '%</td>' +
+          '<td class="num">' + hit.toFixed(0) + '%</td><td><span class="chip ' +
+          (costing ? "reject" : "pass") + '">' +
+          (costing ? "COSTING YOU" : "EARNING ITS PLACE") + '</span></td></tr>';
+      }).join("") + '</tbody></table></div>';
+  }
+  html += '<p class="note">Download the labelled dataset: ' +
+    '<a href="/api/dataset.csv">dataset.csv</a> &mdash; snapshot features joined to ' +
+    'realised outcomes, ordered by evaluation time for walk-forward training.</p>';
+  $("calib").innerHTML = html;
+}
+
+function gatesTable(s) {
+  const g = s.gates || [];
+  if (!g.length) { $("gates").innerHTML =
+    '<tbody><tr><td class="empty">No gate activity yet.</td></tr></tbody>'; return; }
+  const dead = g.filter(x => !x.reject && !x.size_down).map(x => x.gate);
+  $("gates").innerHTML =
+    '<thead><tr><th>Gate</th><th class="num">Seen</th><th class="num">Rejected</th>' +
+    '<th class="num">Flagged</th><th class="num">Passed</th><th class="num">Skipped</th></tr></thead><tbody>' +
+    g.map(x => '<tr><td class="mono">'+x.gate+'</td><td class="num">'+num(x.total)+'</td>' +
+      '<td class="num">'+num(x.reject)+'</td><td class="num">'+num(x.size_down)+'</td>' +
+      '<td class="num">'+num(x.pass)+'</td><td class="num">'+num(x.skip)+'</td></tr>').join("") +
+    '</tbody>' + (dead.length ?
+      '<tfoot><tr><td colspan="6" class="sub" style="padding-top:10px">Never fired: ' +
+      dead.join(", ") + '</td></tr></tfoot>' : "");
+}
+
+function cfgPanel(s) {
+  const c = s.config, m = s.meta;
+  const ladder = c.ladder.map(l => "sell " + (l.sell_fraction*100) + "% at " + l.at_multiple + "x").join(", ");
+  $("cfg").innerHTML =
+    kv("Watching", c.watching.join(", ")) +
+    kv("Evaluate after", c.min_age_s + "s, expire at " + Math.round(c.max_age_s/60) + "m") +
+    kv("Min depth", usd(c.min_liquidity_usd, 0)) +
+    kv("Exits", ladder + ", trail " + c.trailing_stop_pct + "%, stop " + c.hard_stop_pct + "%, flat-stop " + c.time_stop_s + "s") +
+    kv("Position size", usd(s.bankroll.position_size) + " × " + s.bankroll.max_concurrent + " max") +
+    kv("Bundle analysis", c.bundle_analysis ? "on (expensive)" : "off (saves ~66 RPC/token)") +
+    kv("SOL price", usd(m.sol_price_usd)) +
+    kv("RPC calls", num(m.rpc_calls_total) + (m.rpc_per_eval ? " · " + m.rpc_per_eval.toFixed(1) + "/eval" : "")) +
+    kv("Engine up", m.engine_started_at ? dur(Date.now()/1000 - m.engine_started_at) : "-") +
+    kv("Websocket", (m.listener && m.listener.launches != null)
+      ? num(m.listener.launches) + " launches from " + num(m.listener.events || 0) +
+        " events" + (m.listener.rate_limited ? " &mdash; RATE LIMITED x" +
+        num(m.listener.rate_limited) : "") : "-");
+}
+
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>

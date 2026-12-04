@@ -41,7 +41,9 @@ services:
       - "8080:8080"
     environment:
       - TZ=America/Los_Angeles
-    restart: "no"
+    # Was "no" (dongle pending); dongle is installed and Z2M is in use, so
+    # bring it back after reboots like the other services.
+    restart: unless-stopped
     depends_on:
       - mosquitto
 

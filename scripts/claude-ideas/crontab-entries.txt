@@ -16,19 +16,19 @@
 # ============================================================
 
 # Account 1: 04:00, 08:30, 13:00, 17:30, 22:00
-0  4,13,22  * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 1
-30 8,17     * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 1
+# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 0  4,13,22  * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 1
+# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 30 8,17     * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 1
 
 # Account 2: 05:00, 09:30, 14:00, 18:30, 23:00
-0  5,14,23  * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 2
-30 9,18     * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 2
+# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 0  5,14,23  * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 2
+# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 30 9,18     * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 2
 
 # Account 3: 06:00, 10:30, 15:00, 19:30, 00:00
-0  0,6,15   * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 3
-30 10,19    * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 3
+# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 0  0,6,15   * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 3
+# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 30 10,19    * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 3
 
 # Fetch live session + weekly limits from api.claude.ai every hour
-0 * * * * /opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh
+*/3 * * * * /opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh
 
 # Daily OAuth refresh-token keep-alive (3:17 AM — offset from the hourly fetcher)
 17 3 * * * /opt/homelab/scripts/claude-ideas/keepalive-claude-tokens.sh

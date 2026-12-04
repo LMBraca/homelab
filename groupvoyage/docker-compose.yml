@@ -1,0 +1,46 @@
+# GroupVoyage data services (Postgres/PostGIS + Redis).
+# The original compose dir (/home/luis/claude-builds/groupvoyage) was deleted;
+# this file was reconstructed on 2026-12-03 from `docker inspect` of the running
+# containers. Data lives in the pre-existing named volumes (external here so
+# compose never creates or removes them).
+# Ports are bound to 127.0.0.1 only (they were on 0.0.0.0; Redis has no password).
+name: groupvoyage
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: groupvoyage-postgres
+    restart: unless-stopped
+    env_file:
+      - ./.env          # POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD (not committed)
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U groupvoyage"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: groupvoyage-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    external: true
+    name: groupvoyage_postgres_data
+  redis_data:
+    external: true
+    name: groupvoyage_redis_data

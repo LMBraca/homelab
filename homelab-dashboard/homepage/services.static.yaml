@@ -1,7 +1,7 @@
 - Backup:
     - Nextcloud Backup:
         href: http://100.90.102.52:8081
-        description: Daily at 10:50am
+        description: Nightly at 12:00 AM (restic to bracasbck)
         widget:
           type: customapi
           url: http://100.90.102.52:8081/backup-last.json

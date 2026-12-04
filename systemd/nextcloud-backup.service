@@ -1,0 +1,8 @@
+[Unit]
+Description=Nextcloud Snap Restic Backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nextcloud_restic_backup.sh

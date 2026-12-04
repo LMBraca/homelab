@@ -1,0 +1,9 @@
+# Keep everything LF so scripts and units work on the Linux server.
+# (A Windows-side sync on Jun 16, 2026 turned files into CRLF and broke every shell script.)
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
+*.pkl binary
+*.db binary

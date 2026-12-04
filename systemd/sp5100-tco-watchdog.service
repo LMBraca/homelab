@@ -1,0 +1,15 @@
+[Unit]
+Description=Load AMD sp5100_tco hardware watchdog and re-arm systemd's RuntimeWatchdog
+# Ubuntu's kernel package blacklists sp5100_tco, so systemd-modules-load skips it.
+# Loading it by hand and re-executing PID 1 makes systemd open /dev/watchdog.
+After=systemd-modules-load.service
+ConditionPathExists=!/dev/watchdog0
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/modprobe --ignore-install sp5100_tco
+ExecStartPost=/bin/systemctl daemon-reexec
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
