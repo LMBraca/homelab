@@ -27,13 +27,6 @@ digitaltwin/ha-config/tts/
 digitaltwin/ha-config/.ha_run.lock
 digitaltwin/ha-config/home-assistant_v2.db*
 
-# Zigbee2MQTT runtime
-digitaltwin/z2m-data/devices.yaml
-digitaltwin/z2m-data/state.json
-
-# Mosquitto runtime
-digitaltwin/mosquitto/data/
-digitaltwin/mosquitto/log/
 
 # Dashboard runtime
 homelab-dashboard/homepage/services.yaml

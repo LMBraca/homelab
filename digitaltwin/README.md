@@ -1,29 +1,17 @@
-# Digital Twin Stack
+# Home Assistant (folder `digitaltwin/`)
 
-## Services
-| Service        | Port  | URL                            |
-|---------------|-------|--------------------------------|
-| Home Assistant | 8123  | http://100.87.156.88:8123      |
-| Mosquitto MQTT | 1883  | mqtt://100.87.156.88:1883      |
-| Mosquitto WS   | 9001  | ws://100.87.156.88:9001        |
-| Zigbee2MQTT    | 8080  | http://100.87.156.88:8080 (disabled until dongle arrives) |
+Only Home Assistant runs from this compose project now. The Digital Twin API/viewer,
+Zigbee2MQTT and Mosquitto were removed on 2026-12-04, along with the simulated
+`sim_*` helper entities and template lights/lock/sensors (the old compose file is
+`docker-compose.yml.bak-20261204-cleanup`).
 
-## Simulated Entities
-| Entity ID            | Type  | Notes                    |
-|----------------------|-------|--------------------------|
-| light.living_room    | light | Template light, on/off + brightness |
-| light.bedroom        | light | Template light, on/off + brightness |
-| light.hallway        | light | Template light, on/off + brightness |
+| Service | Port | URL |
+|---|---|---|
+| Home Assistant | 8123 | http://100.87.156.88:8123 |
 
-## Commands
 ```
-cd /opt/digitaltwin
-docker compose up -d            # start all
-docker compose ps               # check status
+cd /opt/homelab/digitaltwin
+docker compose ps
 docker restart homeassistant    # after config changes
 docker logs homeassistant --tail=100
-docker logs mosquitto --tail=100
 ```
-
-## Token
-HA long-lived access token stored in: [your secure location]

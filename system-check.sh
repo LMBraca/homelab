@@ -105,7 +105,7 @@ fi
 # ── 2. Docker containers ───────────────────────────────────────────────
 section "Docker Containers"
 
-EXPECTED=("homeassistant" "mosquitto" "digital-twin-api" "homepage" "dashboard-api" "glances")
+EXPECTED=("homeassistant" "homepage" "dashboard-api" "glances")
 
 for name in "${EXPECTED[@]}"; do
   STATUS=$(docker inspect --format='{{.State.Status}}' "$name" 2>/dev/null)
@@ -140,9 +140,6 @@ check_port() {
 }
 
 check_port "Home Assistant"     "localhost" 8123
-check_port "Mosquitto MQTT"     "localhost" 1883
-check_port "Mosquitto WS"       "localhost" 9001
-check_port "Digital Twin API"   "localhost" 8000
 check_port "Homepage"           "localhost" 3000
 check_port "Dashboard API"      "localhost" 8787
 check_port "Glances"            "localhost" 61208
@@ -162,22 +159,9 @@ check_http() {
   fi
 }
 
-check_http "Digital Twin API /health"   "http://localhost:8000/health"    "200"
 check_http "Dashboard API /api/ha/summary" "http://localhost:8787/api/ha/summary" "200"
 check_http "Home Assistant"             "http://localhost:8123"            "200"
 check_http "Nextcloud"                  "http://localhost/login"           "200"
-
-# Digital twin API detail
-HA_STATUS=$(curl -s --max-time 5 http://localhost:8000/health 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print('HA connected' if d.get('ha_connected') else 'HA disconnected')" 2>/dev/null || echo "parse error")
-if [[ "$HA_STATUS" == "HA connected" ]]; then
-  ok "Digital Twin → Home Assistant: connected"
-else
-  fail "Digital Twin → Home Assistant: $HA_STATUS"
-fi
-
-REGISTERED=$(curl -s --max-time 5 http://localhost:8000/health 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('registered_devices',0))" 2>/dev/null || echo "?")
-ROOMS=$(curl -s --max-time 5 http://localhost:8000/health 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('rooms',0))" 2>/dev/null || echo "?")
-info "Twin: $REGISTERED registered devices, $ROOMS rooms"
 
 # ── 5. Systemd services ────────────────────────────────────────────────
 section "System Services"
@@ -285,7 +269,7 @@ fi
 # ── 10. Recent errors ─────────────────────────────────────────────────
 section "Recent Docker Errors (last 50 lines)"
 
-for name in "digital-twin-api" "dashboard-api" "homeassistant"; do
+for name in "dashboard-api" "homeassistant"; do
   ERRORS=$(docker logs "$name" --tail=50 2>&1 | grep -iE "error|exception|traceback|critical" | tail -3)
   if [ -n "$ERRORS" ]; then
     warn "$name has recent errors:"
