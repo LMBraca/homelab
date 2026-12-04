@@ -213,7 +213,7 @@ If you run the generator by hand, ideas append to `/opt/claude-ideas/project-ide
 - The `CLAUDE_CONFIG_DIR` env var tells Claude Code which account to use
 - `--no-session-persistence` keeps it stateless (no leftover sessions)
 - Each run counts against that account's usage quota
-- The generator is not in cron; only fetch, keepalive, and alert are scheduled
+- The generator is not in cron. Scheduled jobs are: fetch, session warmer, keepalive, and alert
 - If an account's session expires, run `/opt/homelab/scripts/claude-ideas/relogin-account.sh start N`
 
 ## Auth model and re-login (2026-12-04)
@@ -245,3 +245,29 @@ the file. They never call the OAuth endpoint and never write credentials.
   you do this).
 * Dashboard labels come from each dir's `.claude.json` email, not a fixed
   slot-to-account map. After a re-login, a slot may hold a different email.
+
+## Session warmer (2026-12-04)
+
+The old idea generator existed to keep every Claude account inside an active
+5-hour session window, not for the ideas themselves. `session-warmer.sh` does
+that with one tiny `claude -p hi --model haiku` call and no projects.
+
+Cron runs it every 5 minutes. Each run reads `/opt/claude-ideas/limits.json`
+locally and only calls the CLI when a window needs to be started:
+
+* A session is active when `five_hour.resets_at` is still in the future (or we
+  just started one and wrote an estimated reset).
+* If an account is idle between `ANCHOR` and `QUIET_START` (defaults 04:00 and
+  23:00, America/Tijuana), the warmer starts a window, then refreshes that
+  account's limits (honouring the usage-endpoint backoff).
+* Nothing is started between `QUIET_START` and `ANCHOR`, so the 04:00 window
+  always lands and resets at 09:00.
+* An account at 100% weekly is skipped until that weekly window resets — a
+  ping cannot open a session while the weekly cap is exhausted.
+* Expired logins are skipped; `alert-claude-limits.sh` already pages those.
+* At most one start per account per 4.5 hours; a lock file prevents overlap.
+* The usage API can lag about a minute after the ping, so the warmer
+  re-fetches a couple of times before recording an estimated resets_at.
+
+Times live in `/opt/claude-ideas/warmer.conf` (`ANCHOR=04:00`, `QUIET_START=23:00`).
+Logs: `/opt/claude-ideas/warmer.log`.

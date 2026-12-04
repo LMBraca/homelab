@@ -138,6 +138,31 @@ def cli_refresh(home, acct, log=print):
     return False, f"CLI exit {r.returncode}; token still not valid"
 
 
+def cli_prompt(home, acct, prompt="hi", timeout=90):
+    """One tiny headless CLI request (used by the session warmer).
+    Never prints tokens. Returns (ok, detail)."""
+    env = {k: v for k, v in os.environ.items() if k not in SCRUB_ENV}
+    env["CLAUDE_CONFIG_DIR"] = config_dir(home, acct)
+    env["HOME"] = home
+    try:
+        r = subprocess.run(
+            [CLAUDE_BIN, "-p", prompt, "--model", "haiku", "--no-session-persistence"],
+            env=env, cwd="/tmp", stdin=subprocess.DEVNULL,
+            capture_output=True, timeout=timeout,
+        )
+    except Exception as e:
+        return False, f"cli call failed: {type(e).__name__}"
+    out = (r.stdout + r.stderr).decode(errors="replace")
+    if r.returncode == 0:
+        return True, "ok"
+    low = out.lower()
+    if "authenticate" in low or "401" in out or "invalid" in low:
+        return False, "login expired (CLI could not refresh; sign in again)"
+    if "rate limit" in low or "usage limit" in low or "429" in out:
+        return False, "CLI rate-limited or usage cap reached"
+    return False, f"CLI exit {r.returncode}"
+
+
 def load_state():
     try:
         with open(STATE_FILE) as f:

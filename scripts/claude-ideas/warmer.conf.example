@@ -1,0 +1,6 @@
+# Session warmer schedule. Times are local America/Tijuana.
+# A fresh 5-hour window is started at ANCHOR on any idle account,
+# then again shortly after each reset, until QUIET_START.
+# Nothing is started in [QUIET_START, ANCHOR), so the ANCHOR window always lands.
+ANCHOR=04:00
+QUIET_START=23:00

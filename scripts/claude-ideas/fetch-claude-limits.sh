@@ -157,8 +157,10 @@ if not isinstance(prev, dict):
     prev = {}
 
 state = cc.load_state()
-result = {}
-for acct in ("1", "2", "3"):
+wanted = [a.strip() for a in os.environ.get("ACCOUNTS", "1,2,3").split(",")]
+accts = [a for a in wanted if a in ("1", "2", "3")] or ["1", "2", "3"]
+result = {a: prev[a] for a in ("1", "2", "3") if a in prev}
+for acct in accts:
     st = state.setdefault(acct, {})
     try:
         fresh = fetch_one(acct, st)
@@ -208,8 +210,14 @@ try:
 except Exception:
     pass
 
-summary = []
+# Keep email on untouched accounts too.
 for a in ("1", "2", "3"):
+    result.setdefault(a, {"error": "no data"})
+    if "email" not in result[a]:
+        result[a]["email"] = cc.account_email(HOME, a)
+
+summary = []
+for a in accts:
     e = result[a]
     summary.append(f"{a}:" + ("ok" if "error" not in e else "ERR"))
 print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Limits written to {OUTPUT} ({' '.join(summary)})")

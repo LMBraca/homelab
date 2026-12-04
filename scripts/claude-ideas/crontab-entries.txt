@@ -21,3 +21,8 @@
 
 # Hourly alert check on limits.json (5 minutes after the fetcher writes it)
 5 * * * * /opt/homelab/scripts/claude-ideas/alert-claude-limits.sh
+
+# Keep a 5-hour session window open on each account (no ideas/projects).
+# Starts a window at 04:00 America/Tijuana and again after each reset,
+# until 23:00. Times are in /opt/claude-ideas/warmer.conf.
+*/5 * * * * /opt/homelab/scripts/claude-ideas/session-warmer.sh
