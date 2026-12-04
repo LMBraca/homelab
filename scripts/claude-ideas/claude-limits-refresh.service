@@ -13,7 +13,8 @@ Group=luis
 ExecStartPre=-/bin/rm -f /opt/claude-ideas/.refresh-requested
 ExecStart=/opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh
 # Don't let a stuck refresh run forever — the hourly cron will cover it.
-TimeoutStartSec=90
+# 300s leaves room for a CLI token refresh on all three accounts (each can take up to 90s).
+TimeoutStartSec=300
 
 [Install]
 # Not meant to be enabled directly; the .path unit Wants+Binds this.

@@ -22,7 +22,10 @@ LOCK_DIR = os.path.join(BASE_DIR, ".locks")
 STATE_FILE = os.path.join(BASE_DIR, "limits-state.json")
 
 # Treat the access token as expired this long before it really is.
-LEAD_MS = 10 * 60 * 1000
+# Access tokens last ~8 hours. The fetcher runs hourly, so a 90-minute
+# lead renews on the last hourly run *before* expiry. A daily keepalive
+# alone would miss an 8-hour token.
+LEAD_MS = 90 * 60 * 1000
 
 SCRUB_ENV = (
     "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
@@ -75,6 +78,14 @@ def creds_mtime(path):
 def creds_age_seconds(home, acct):
     m = creds_mtime(creds_path(home, acct))
     return None if m is None else int(time.time() - m)
+
+
+def account_email(home, acct):
+    path = os.path.join(config_dir(home, acct), ".claude.json")
+    try:
+        return (json.load(open(path)).get("oauthAccount") or {}).get("emailAddress") or f"account {acct}"
+    except Exception:
+        return f"account {acct}"
 
 
 @contextlib.contextmanager

@@ -192,6 +192,7 @@ for acct in ("1", "2", "3"):
             result[acct]["retry_after_at"] = datetime.fromtimestamp(st["next_allowed_at"]).isoformat()
     else:
         result[acct] = fresh
+    result[acct]["email"] = cc.account_email(HOME, acct)
 
 try:
     cc.save_state(state)

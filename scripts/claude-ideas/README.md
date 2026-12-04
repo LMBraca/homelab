@@ -47,7 +47,7 @@ done
 ```
 
 All three should return a normal greeting. If one says "Not logged in", re-run
-`CLAUDE_CONFIG_DIR=$HOME/.claude-account-N claude /login` for that account.
+`/opt/homelab/scripts/claude-ideas/relogin-account.sh start N   # then paste the code` for that account.
 
 ### 5. Install the cron jobs
 
@@ -201,7 +201,7 @@ If `.credentials.json` ever does get bricked (browser tab killed mid-rotation,
 disk full, etc.), recover with:
 
 ```bash
-CLAUDE_CONFIG_DIR=$HOME/.claude-account-N claude /login
+/opt/homelab/scripts/claude-ideas/relogin-account.sh start N   # then paste the code
 ```
 
 ## Output
@@ -214,7 +214,7 @@ If you run the generator by hand, ideas append to `/opt/claude-ideas/project-ide
 - `--no-session-persistence` keeps it stateless (no leftover sessions)
 - Each run counts against that account's usage quota
 - The generator is not in cron; only fetch, keepalive, and alert are scheduled
-- If an account's session expires, re-run: `CLAUDE_CONFIG_DIR=~/.claude-account-N claude login`
+- If an account's session expires, run `/opt/homelab/scripts/claude-ideas/relogin-account.sh start N`
 
 ## Auth model and re-login (2026-12-04)
 
@@ -237,3 +237,11 @@ the file. They never call the OAuth endpoint and never write credentials.
   approve in any browser, then `relogin-account.sh paste N 'code#state'`.
 * Claude's hard sign-in lifetime cannot be extended by use; when it ends the
   keepalive/alert logs say "login expired" and the account needs `relogin-account.sh`.
+* Access tokens last ~8 hours. The hourly fetcher renews any token that will
+  expire within 90 minutes (lightest option that actually keeps up). The 3:17 AM
+  keepalive is only a backup. Do not run `claude -p` against a *copy* of
+  `.credentials.json` to test refresh: the refresh token is single-use and
+  rotating it in a copy invalidates the real file (copy the new file back if
+  you do this).
+* Dashboard labels come from each dir's `.claude.json` email, not a fixed
+  slot-to-account map. After a re-login, a slot may hold a different email.
