@@ -10,3 +10,7 @@ IDEAS=on
 # With IDEAS=on, an account whose weekly usage is at or above this percent gets a plain ping instead
 # (each idea run costs a few percent of the weekly limit).
 IDEAS_WEEKLY_MAX=85
+# With IDEAS=on, at most this many idea runs per account per calendar day, on the first
+# session start at or after IDEAS_EARLIEST (local). Every other start is a plain "hi".
+IDEAS_PER_ACCOUNT_PER_DAY=1
+IDEAS_EARLIEST=17:00

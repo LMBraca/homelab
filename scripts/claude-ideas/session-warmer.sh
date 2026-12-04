@@ -95,7 +95,8 @@ def rotate_if_needed(path):
 
 
 def load_conf():
-    conf = {"ANCHOR": "04:00", "QUIET_START": "23:00", "IDEAS": "on", "IDEAS_WEEKLY_MAX": "85"}
+    conf = {"ANCHOR": "04:00", "QUIET_START": "23:00", "IDEAS": "on", "IDEAS_WEEKLY_MAX": "85",
+            "IDEAS_PER_ACCOUNT_PER_DAY": "1", "IDEAS_EARLIEST": "17:00"}
     try:
         with open(CONF_FILE) as f:
             for raw in f:
@@ -186,6 +187,22 @@ def maybe_heartbeat(acct, st, msg):
     st["last_generator_log_at"] = now.isoformat()
 
 
+def idea_slot_open(st, conf, now):
+    """Daily cap: idea runs only on starts at/after IDEAS_EARLIEST, and at most
+    IDEAS_PER_ACCOUNT_PER_DAY per calendar day (attempts count, whatever the outcome)."""
+    try:
+        per_day = int(conf.get("IDEAS_PER_ACCOUNT_PER_DAY", "1"))
+    except Exception:
+        per_day = 1
+    earliest = hm_minutes(conf.get("IDEAS_EARLIEST", "17:00"), "17:00")
+    if now.hour * 60 + now.minute < earliest:
+        return False, f"before IDEAS_EARLIEST {conf.get('IDEAS_EARLIEST', '17:00')}; plain ping"
+    used = (st.get("idea_days") or {}).get(now.strftime("%Y-%m-%d"), 0)
+    if used >= per_day:
+        return False, f"daily idea cap reached ({used}/{per_day}); plain ping"
+    return True, None
+
+
 def start_idea(acct, st, entry, conf, dry_run=False):
     """Replace the plain "hi": launch idea-job.py detached. The job's requests open the window.
     Falls back to the plain ping when the token is not valid (CLI refresh = a ping anyway)."""
@@ -221,6 +238,10 @@ def start_idea(acct, st, entry, conf, dry_run=False):
     st["last_start_at"] = now.isoformat()
     st["estimated_resets_at"] = (now + ESTIMATE).isoformat()
     st.pop("retry_not_before", None)
+    day = now.strftime("%Y-%m-%d")
+    days = {k: v for k, v in (st.get("idea_days") or {}).items() if k >= (now - timedelta(days=7)).strftime("%Y-%m-%d")}
+    days[day] = days.get(day, 0) + 1
+    st["idea_days"] = days
     return "started_idea", f"idea run launched in background (stagger {(int(acct)-1)*60}s, cap 10 min)"
 
 
@@ -378,6 +399,12 @@ def main():
         return 2
     conf = load_conf()
     now = now_local()
+    if "--now" in argv:  # dry-run only: simulate a local HH:MM today
+        if not dry_run:
+            print("--now is only allowed with --dry-run")
+            return 2
+        hh, mm = argv[argv.index("--now") + 1].split(":")
+        now = now.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0)
     quiet = in_quiet(now, conf)
     limits = load_json(LIMITS_FILE, {})
     state = load_json(STATE_FILE, {})
@@ -443,8 +470,12 @@ def main():
             log(f"{label}: --force during quiet hours (manual run)")
         kind = None
         if conf.get("IDEAS", "on").lower() in ("on", "1", "yes", "true"):
-            log(f"{label}: starting a 5-hour session with an idea run")
-            kind, detail = start_idea(acct, st, entry, conf, dry_run=dry_run)
+            log(f"{label}: starting a 5-hour session (IDEAS on: checking daily cap)")
+            open_, why_cap = idea_slot_open(st, conf, now)
+            if open_:
+                kind, detail = start_idea(acct, st, entry, conf, dry_run=dry_run)
+            else:
+                kind, detail = None, why_cap
             if kind is None:
                 log(f"{label}: idea run not used — {detail}")
         if kind is None:

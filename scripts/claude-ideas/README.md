@@ -307,8 +307,15 @@ seen-ideas.txt. Candidates the model killed are fed back as "researched and dead
 **Where things go.** Accepted: `/opt/claude-ideas/project-ideas.jsonl` (what the dashboard Ideas view reads) plus a
 full copy in `/opt/claude-ideas/ideas-archive/`. Rejected: `rejected-ideas.jsonl`. Job log: `idea-jobs.log`.
 
-**Cost.** About 8 minutes and ~8% of a 5-hour window, ~0.65% of the weekly limit per run (measured on sonnet,
-medium effort). Up to four runs a day per account (04:00 start, then after each reset until 23:00).
+**Daily cap (2026-12-04, Luis).** One idea per account per day: the idea run happens on an account's first
+session start at or after `IDEAS_EARLIEST` (17:00) if it has not had one that calendar day (attempts count,
+accepted or rejected; tracked as `idea_days` in `warmer-state.json`). Every other start, including 04:00, is a
+plain "hi". Settings: `IDEAS_PER_ACCOUNT_PER_DAY=1`, `IDEAS_EARLIEST=17:00`. Simulate with
+`session-warmer.sh --dry-run --force N --now 17:30` (`--now` is dry-run only).
+
+**Cost.** Measured 2026-12-04: about 5 minutes and roughly 22% of a 5-hour window / ~3% of weekly per run
+(the earlier 8% / 0.65% estimate was too low). Older note: About 8 minutes and ~8% of a 5-hour window, ~0.65% of the weekly limit per run (measured on sonnet,
+medium effort). At most one run per account per day (see Daily cap).
 
 **Operate.** `IDEAS=off` in `warmer.conf` returns to plain pings. Manual test:
 `session-warmer.sh --dry-run --force N` (shows what it would do) and `session-warmer.sh --force N` (runs it now,
