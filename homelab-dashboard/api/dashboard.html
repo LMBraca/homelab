@@ -112,14 +112,12 @@ header{
 #app{flex:1;min-height:0;position:relative;overflow:hidden}
 .view{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .15s;overflow-y:auto}
 .view.active{opacity:1;pointer-events:auto}
-#view-twin{overflow:hidden}
-#twin-iframe{width:100%;height:100%;border:none;display:block;background:var(--bg)}
 
 .page{padding:18px 20px 60px;max-width:1500px;margin:0 auto}
 
 /* ─── Hero status bar ──────────────────────────────────────── */
 .hero{
-  display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:24px;align-items:end;
+  display:grid;grid-template-columns:2fr 1fr 1fr;gap:24px;align-items:end;
   padding:14px 18px;margin-bottom:18px;
   background:var(--panel);border:1px solid var(--line);
 }
@@ -144,11 +142,7 @@ header{
 .col-3{grid-column:span 3}.col-4{grid-column:span 4}.col-6{grid-column:span 6}
 .col-8{grid-column:span 8}.col-12{grid-column:span 12}
 /* compact 3-up service cards: keep inner stat grids 2-wide at 1/3 width */
-.col-4 .bk-metrics,.col-4 .twin-stats{grid-template-columns:repeat(2,1fr)}
-.dt-head{padding:2px 0 10px}
-.dt-bal{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
-.dt-sub{font-size:11px;color:var(--fg2);margin-top:3px}
-.dt-pos{color:var(--ok)}.dt-neg{color:var(--err)}
+.col-4 .bk-metrics{grid-template-columns:repeat(2,1fr)}
 @media(max-width:1100px){.col-3,.col-4{grid-column:span 6}}
 @media(max-width:720px){.col-3,.col-4,.col-6,.col-8{grid-column:span 12}}
 
@@ -228,12 +222,6 @@ header{
   padding:5px 9px;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   border:1px solid var(--line);
 }
-
-/* ─── Digital Twin ─────────────────────────────────────────── */
-.twin-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
-.twin-stat{padding:10px 12px;background:var(--panel2);border:1px solid var(--line)}
-.twin-stat-label{font-size:9px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
-.twin-stat-val{font-size:20px;color:var(--fg);font-weight:600;margin-top:4px;line-height:1}
 
 /* ─── Peers ────────────────────────────────────────────────── */
 .peers-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0;border-left:1px solid var(--line);border-top:1px solid var(--line)}
@@ -390,15 +378,6 @@ header{
 .builds-slug{font-weight:600;color:var(--fg)}
 .builds-actions{display:flex;gap:6px;justify-content:flex-end}
 
-/* ─── Twin tab open button ─────────────────────────────────── */
-.twin-open{
-  margin-top:10px;width:100%;padding:8px 12px;
-  color:var(--accent);border:1px solid var(--accent);
-  font-size:11px;font-family:inherit;transition:all .12s;
-  letter-spacing:.04em;text-transform:uppercase;background:transparent;
-}
-.twin-open:hover{background:var(--accent);color:var(--accent-ink)}
-
 /* ─── Buttons ──────────────────────────────────────────────── */
 .btn{
   padding:5px 12px;font-size:11px;color:var(--fg2);
@@ -499,7 +478,6 @@ header{
   .hero-title{font-size:16px}
   .hero-stat-val{font-size:22px}
   .bk-metrics{grid-template-columns:repeat(2,1fr)}
-  .twin-stats{grid-template-columns:repeat(2,1fr)}
   .page{padding:14px 12px 60px}
   .grid{gap:10px}
 }
@@ -510,7 +488,6 @@ header{
   #app{position:static;overflow:visible;min-height:0;flex:none}
   .view{position:static;opacity:1;pointer-events:auto;overflow:visible;display:none}
   .view.active{display:block}
-  #view-twin.active{display:block;height:calc(100vh - 96px);overflow:hidden}
 
   /* Header: wrap to 2 rows, brand + nav on top, controls underneath */
   header{
@@ -557,11 +534,6 @@ header{
   .bk-metric-val{font-size:15px}
   .bk-foot{gap:6px}
   .bk-foot .btn,.bk-foot .btn-primary{flex:1;min-width:120px;justify-content:center}
-
-  /* Twin */
-  .twin-stats{grid-template-columns:repeat(2,1fr);gap:8px}
-  .twin-stat{padding:8px 10px}
-  .twin-stat-val{font-size:17px}
 
   /* Peers — 1 column */
   .peers-grid{grid-template-columns:1fr}
@@ -640,7 +612,7 @@ header{
 
 /* Touch-friendly tap targets */
 @media(hover:none) and (pointer:coarse){
-  .nav-btn,.hdr-btn,.btn,.ibtn,.filter-btn,.theme-toggle button,.modal-close,.idea-hdr,.twin-open{
+  .nav-btn,.hdr-btn,.btn,.ibtn,.filter-btn,.theme-toggle button,.modal-close,.idea-hdr{
     min-height:36px;
   }
   .ibtn{padding:6px 10px}
@@ -887,7 +859,6 @@ header{
   <nav class="nav" id="nav">
     <button class="nav-btn active" data-view="home"     onclick="showView('home')">dashboard</button>
     <button class="nav-btn"        data-view="claude"   onclick="showView('claude')">claude</button>
-    <button class="nav-btn"        data-view="twin"     onclick="showView('twin')">digital twin</button>
     <button class="nav-btn"        data-view="settings" onclick="showView('settings')">settings</button>
   </nav>
 
@@ -911,9 +882,6 @@ header{
 <div id="app">
   <div class="view active" id="view-home"><div class="page" id="page-home"></div></div>
   <div class="view" id="view-claude"><div class="page" id="page-claude"></div></div>
-  <div class="view" id="view-twin">
-    <iframe id="twin-iframe" src="about:blank" title="Digital Twin"></iframe>
-  </div>
   <div class="view" id="view-settings"><div class="page" id="page-settings"></div></div>
 </div>
 
@@ -1094,11 +1062,7 @@ header{
 
 <script>
 /* ═══════════════ CONSTANTS ═══════════════ */
-const TWIN_HOST  = location.hostname + ':8090';
-const TWIN_URL   = 'http://' + TWIN_HOST;
-const TWIN_API   = TWIN_URL + '/api/v1';
 const BACKUP_URL = 'http://100.90.102.52:8081';
-const DAYTRADER_URL = 'http://' + location.hostname + ':8800';
 
 /* ═══════════════ UTILITIES ═══════════════ */
 const $ = id => document.getElementById(id);
@@ -1143,9 +1107,7 @@ function loop(fn, ms){ fn(); return setInterval(fn, ms); }
 
 /* ═══════════════ THEME ═══════════════ */
 /* Three modes: 'dark' / 'light' / 'auto'. Auto resolves to dark or light
-   based on sunrise/sunset at the homelab's location (Mexicali). The
-   resolved theme is mirrored into the digital-twin iframe via postMessage
-   so the embedded UI follows along — no second toggle to manage. */
+   based on sunrise/sunset at the homelab's location (Mexicali). */
 // Defaults — overridden after /api/settings loads (see bootDashboard).
 let HOMELAB_LAT = 32.6245;     // Mexicali (bracas server location)
 let HOMELAB_LON = -115.4683;
@@ -1190,11 +1152,6 @@ function _applyResolved(){
   if(resolved === _resolvedTheme) return;
   _resolvedTheme = resolved;
   document.body.setAttribute('data-theme', resolved);
-  // Mirror into the digital-twin iframe (loaded lazily, so guard).
-  const f = document.getElementById('twin-iframe');
-  if(f && f.contentWindow){
-    try{ f.contentWindow.postMessage({type:'theme', theme: resolved}, '*'); }catch(_){}
-  }
 }
 
 function setTheme(mode){
@@ -1217,17 +1174,11 @@ function setTheme(mode){
 })();
 
 /* ═══════════════ VIEW SWITCHING ═══════════════ */
-let _twinLoaded=false;
 let _claudeLoaded=false;
 let _settingsLoaded=false;
 function showView(name){
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
-  if(name==='twin' && !_twinLoaded){
-    _twinLoaded=true;
-    const sep = TWIN_URL.includes('?') ? '&' : '?';
-    $('twin-iframe').src = TWIN_URL + sep + 'theme=' + encodeURIComponent(_resolvedTheme);
-  }
   if(name==='claude' && !_claudeLoaded){ _claudeLoaded=true; initClaude(); }
   if(name==='settings' && !_settingsLoaded){ _settingsLoaded=true; initSettings(); }
   try{ localStorage.setItem('_lastView', name); }catch{}
@@ -1286,11 +1237,6 @@ function renderHomeSkeleton(){
         <div class="hero-stat-sub" id="hero-cpu-sub">cpu</div>
       </div>
       <div class="hero-stat">
-        <div class="hero-stat-label">devices</div>
-        <div class="hero-stat-val" id="hero-devices">—</div>
-        <div class="hero-stat-sub" id="hero-devices-sub">lights · doors · motion</div>
-      </div>
-      <div class="hero-stat">
         <div class="hero-stat-label">backup</div>
         <div class="hero-stat-val" id="hero-backup">—</div>
         <div class="hero-stat-sub" id="hero-backup-sub">last run</div>
@@ -1338,7 +1284,7 @@ function renderHomeSkeleton(){
         <div class="box-body" id="box-st-bck"><div class="loading">$ loading…</div></div>
       </div></div>
 
-      <!-- Section: services (compact 3-up) -->
+      <!-- Section: services -->
       <div class="section-row"><div class="section-label">services</div><div class="section-rule"></div></div>
 
       <div class="col-4"><div class="box">
@@ -1348,24 +1294,6 @@ function renderHomeSkeleton(){
           <div class="box-hdr-right"><span class="box-hdr-badge" id="badge-backup">checking…</span></div>
         </div>
         <div class="box-body" id="box-backup"><div class="loading">$ loading…</div></div>
-      </div></div>
-
-      <div class="col-4"><div class="box">
-        <div class="box-hdr">
-          <span class="box-hdr-title">digital twin</span>
-          <span class="box-hdr-sub">· home assistant</span>
-          <div class="box-hdr-right"><span class="box-hdr-badge" id="badge-twin">connecting…</span></div>
-        </div>
-        <div class="box-body" id="box-twin"><div class="loading">$ loading…</div></div>
-      </div></div>
-
-      <div class="col-4"><div class="box">
-        <div class="box-hdr">
-          <span class="box-hdr-title">daytrader</span>
-          <span class="box-hdr-sub">· paper $100</span>
-          <div class="box-hdr-right"><span class="box-hdr-badge" id="badge-daytrader">connecting…</span></div>
-        </div>
-        <div class="box-body" id="box-daytrader"><div class="loading">$ loading…</div></div>
       </div></div>
 
       <!-- Section: network -->
@@ -1426,7 +1354,7 @@ function renderClaudeSkeleton(){
 }
 
 /* ═══════════════ HERO / OVERALL STATUS ═══════════════ */
-const _state = { srvMain:null, srvBck:null, backup:null, twin:null, ideas:0 };
+const _state = { srvMain:null, srvBck:null, backup:null, ideas:0 };
 
 function updateHero(){
   const s=_state;
@@ -1436,7 +1364,6 @@ function updateHero(){
   else if(s.srvMain && s.srvMain.cpu>=90) issues.push('main cpu '+s.srvMain.cpu+'%');
   if(s.srvBck===false) issues.push('backup server offline');
   if(s.backup && s.backup.state==='error') issues.push('last backup failed');
-  if(s.twin && s.twin.state==='off') issues.push('digital twin offline');
 
   const title=$('hero-title'), dot=$('status-dot'), stxt=$('status-text'), pill=$('status-pill');
   if(!title) return;
@@ -1463,18 +1390,6 @@ function updateHero(){
     el.innerHTML = `${Math.round(s.srvMain.cpu||0)}<span class="hero-stat-unit">%</span>`;
     el.className = 'hero-stat-val' + (s.srvMain.cpu>=90?' err':s.srvMain.cpu>=75?' warn':'');
     sub.textContent = `mem ${Math.round(s.srvMain.mem||0)}% · up ${(s.srvMain.uptime||'—').replace(/^up /,'')}`;
-  }
-
-  // Devices
-  if(s.twin){
-    const t=s.twin;
-    if(t.state==='off'){
-      $('hero-devices').textContent='—';
-      $('hero-devices-sub').textContent='twin offline';
-    } else {
-      $('hero-devices').innerHTML = `${t.lightsOn}<span class="hero-stat-unit"> on</span>`;
-      $('hero-devices-sub').textContent = `${t.motion||0} motion · ${t.doors||0} door open`;
-    }
   }
 
   // Backup
@@ -1644,57 +1559,6 @@ async function triggerBackup(){
   }catch(e){ alert(e.message); btn.disabled=false; btn.textContent='▶ run backup'; }
 }
 
-/* ═══════════════ DIGITAL TWIN ═══════════════ */
-async function loadTwin(){
-  try{
-    const [health,devData]=await Promise.all([
-      fetch(TWIN_URL+'/health',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),
-      fetch(TWIN_API+'/twin/devices?_='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null),
-    ]);
-    const b=$('badge-twin');
-    const online=health?.ha_connected;
-    if(b){
-      b.textContent= online?'ha connected':health?'ha offline':'twin offline';
-      b.className='box-hdr-badge '+(online?'badge-ok':'badge-off');
-    }
-    const devices=devData?.devices||[];
-    if(!devices.length && !health){
-      $('box-twin').innerHTML=`<div class="err-text">$ twin unavailable</div>`;
-      _state.twin={state:'off'}; updateHero(); return;
-    }
-    const lights=devices.filter(d=>d.domain==='light');
-    const lightsOn=lights.filter(d=>d.live?.state==='on').length;
-    const motion=devices.filter(d=>d.domain==='binary_sensor'&&d.live?.device_class==='motion'&&d.live?.state==='on').length;
-    const doors=devices.filter(d=>d.domain==='binary_sensor'&&d.live?.device_class==='door'&&d.live?.state==='on').length;
-    $('box-twin').innerHTML=`
-      <div class="twin-stats">
-        <div class="twin-stat">
-          <div class="twin-stat-label">devices</div>
-          <div class="twin-stat-val">${devices.length||'—'}</div>
-        </div>
-        <div class="twin-stat">
-          <div class="twin-stat-label">lights on</div>
-          <div class="twin-stat-val">${lights.length?lightsOn+' / '+lights.length:'—'}</div>
-        </div>
-        <div class="twin-stat">
-          <div class="twin-stat-label">motion</div>
-          <div class="twin-stat-val">${motion>0?motion+' active':'none'}</div>
-        </div>
-        <div class="twin-stat">
-          <div class="twin-stat-label">doors</div>
-          <div class="twin-stat-val">${doors>0?doors+' open':'closed'}</div>
-        </div>
-      </div>
-      <button class="twin-open" onclick="showView('twin')">open 3d view →</button>
-    `;
-    _state.twin={state:online?'on':'partial', lightsOn, motion, doors, total:devices.length};
-    updateHero();
-  }catch{
-    $('box-twin').innerHTML=`<div class="err-text">$ twin unavailable</div>`;
-    _state.twin={state:'off'}; updateHero();
-  }
-}
-
 /* ═══════════════ TAILSCALE ═══════════════ */
 async function loadTailscale(){
   try{
@@ -1713,56 +1577,11 @@ async function loadTailscale(){
   }catch{ $('box-tailscale').innerHTML=`<div class="err-text" style="padding:12px 14px">$ tailscale unavailable</div>`; }
 }
 
-/* ═══════════════ DAYTRADER ═══════════════ */
-async function loadDaytrader(){
-  const b=$('badge-daytrader');
-  try{
-    const ctrl=new AbortController();
-    const to=setTimeout(()=>ctrl.abort(),7000);
-    let s;
-    try{
-      const r=await fetch(DAYTRADER_URL+'/api/state',{cache:'no-store',signal:ctrl.signal});
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      s=await r.json();
-    }finally{ clearTimeout(to); }
-    const pos=(s.pnl||0)>=0;
-    const st=s.stats||{};
-    const t=s.today;
-    let badgeTxt='idle', bcls='badge-off';
-    if(t){
-      if(t.status==='win'){ badgeTxt='win'; bcls='badge-ok'; }
-      else if(t.status==='loss'){ badgeTxt='loss'; bcls='badge-err'; }
-      else if(t.phase==='in_trade'){ badgeTxt='in trade'; bcls='badge-run'; }
-      else if(t.phase==='no_trade'){ badgeTxt='no trade'; bcls='badge-off'; }
-      else if(t.phase){ badgeTxt=t.phase.replace(/_/g,' '); bcls='badge-run'; }
-    }
-    if(b){ b.textContent=badgeTxt; b.className='box-hdr-badge '+bcls; }
-    $('box-daytrader').innerHTML=`
-      <div class="dt-head">
-        <div class="dt-bal ${pos?'dt-pos':'dt-neg'}">$${Number(s.balance).toFixed(2)}</div>
-        <div class="dt-sub">${pos?'+':''}${Number(s.return_pct).toFixed(2)}% · from $${Number(s.starting_cash).toFixed(0)}</div>
-      </div>
-      <div class="twin-stats">
-        <div class="twin-stat"><div class="twin-stat-label">win rate</div><div class="twin-stat-val">${st.win_rate==null?'—':st.win_rate+'%'}</div></div>
-        <div class="twin-stat"><div class="twin-stat-label">record</div><div class="twin-stat-val">${(st.wins||0)}/${(st.losses||0)}</div></div>
-        <div class="twin-stat"><div class="twin-stat-label">trades</div><div class="twin-stat-val">${st.trades||0}</div></div>
-        <div class="twin-stat"><div class="twin-stat-label">symbol</div><div class="twin-stat-val">${t&&t.symbol?esc(t.symbol):'—'}</div></div>
-      </div>
-      <button class="twin-open" onclick="window.open(DAYTRADER_URL,'_blank')">open dashboard →</button>
-    `;
-  }catch(e){
-    console.error('daytrader load failed:', DAYTRADER_URL, e);
-    if(b){ b.textContent='offline'; b.className='box-hdr-badge badge-off'; }
-    $('box-daytrader').innerHTML=`<div class="err-text">$ unreachable: ${esc(DAYTRADER_URL)}</div>
-      <button class="twin-open" onclick="window.open(DAYTRADER_URL,'_blank')">open dashboard →</button>`;
-  }
-}
-
 /* ═══════════════ REFRESH ALL ═══════════════ */
 async function refreshAll(){
   const icon=$('refresh-icon');
   if(icon){ icon.style.transform='rotate(360deg)'; setTimeout(()=>icon.style.transform='',500); }
-  const jobs = [ loadServer('main'), loadServer('backup'), loadNextcloudStorage(), loadBackupStorage(), loadBackup(), loadTwin(), loadTailscale(), loadDaytrader() ];
+  const jobs = [ loadServer('main'), loadServer('backup'), loadNextcloudStorage(), loadBackupStorage(), loadBackup(), loadTailscale() ];
   if(_claudeLoaded) jobs.push(loadClaudeUsage(), loadIdeas(), loadBuilds());
   await Promise.allSettled(jobs);
 }
@@ -1866,7 +1685,7 @@ async function loadClaudeUsage(){
                ? `<div class="stale-badge"><b>generator stalled</b> · last run ${esc(genAgeLabel)} ago · expected ≤${stallHours}h</div>`
                : genHealth === 'error'
                ? `<div class="stale-badge"><b>last run errored</b> · ${esc(genAgeLabel)} ago</div>`
-               : `<div class="gen-ok-line">last idea ${esc(genAgeLabel)} ago · ${g.runs||0} ok / ${g.errors||0} err</div>`
+               : `<div class="gen-ok-line">last session warm ${esc(genAgeLabel)} ago · ${g.runs||0} ok / ${g.errors||0} err</div>`
              }
              ${usageBar(sess.pct,'session',sess.resets||'')}
              ${usageBar(week.pct,'weekly',week.resets||'')}`
@@ -2837,9 +2656,7 @@ function initHome(){
   loop(loadNextcloudStorage,      pollMs('poll_storage_sec',   60));
   loop(loadBackupStorage,         pollMs('poll_storage_sec',   60));
   loop(loadBackup,                pollMs('poll_backup_sec',     4));
-  loop(loadTwin,                  pollMs('poll_twin_sec',       8));
   loop(loadTailscale,             pollMs('poll_tailscale_sec', 30));
-  loop(loadDaytrader,             pollMs('poll_daytrader_sec', 30));
 }
 
 async function bootDashboard(){
@@ -2873,7 +2690,7 @@ bootDashboard();
 // Restore last view
 try{
   const v = localStorage.getItem('_lastView');
-  if(v && v!=='home') showView(v);
+  if(v === 'claude' || v === 'settings') showView(v);
 }catch{}
 
 /* ═══════════════ SETTINGS PAGE ═══════════════ */
@@ -2920,7 +2737,7 @@ const _settingsSchema = [
   {
     section: "generator",
     title: "idea generator",
-    sub: "knobs the claude-idea-generator.sh script reads on each run.",
+    sub: "idea generator, build watcher, and alert settings.",
     fields: [
       {key:"github_user", label:"github user", type:"text",
        help:"fed into the prompt as portfolio context for new ideas."},
@@ -2966,8 +2783,6 @@ const _settingsSchema = [
        help:"nextcloud + backup storage widgets."},
       {key:"poll_backup_sec", label:"poll: backup progress (s)", type:"number", min:1, max:3600,
        help:"live backup progress bar. critical for ux during active backups."},
-      {key:"poll_twin_sec", label:"poll: digital twin (s)", type:"number", min:2, max:3600,
-       help:"home-assistant twin status pill on the dashboard view."},
       {key:"poll_tailscale_sec", label:"poll: tailscale (s)", type:"number", min:5, max:3600,
        help:"tailscale peer list refresh."},
       {key:"poll_notes_sec", label:"poll: notes (s)", type:"number", min:5, max:3600,
