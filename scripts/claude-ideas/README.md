@@ -1,6 +1,8 @@
 # Claude Project Idea Generator
 
-Automated cron job that runs Claude Code (Haiku) every 4 hours across 3 accounts to generate resume-worthy project ideas for CS graduates.
+Host-side tooling for the homelab dashboard's Claude limits view, plus an optional on-demand idea generator and build watcher.
+
+As of 2026-12-04 the automatic idea-generator cron is **removed**. Ideas are no longer generated on a schedule. `claude-idea-generator.sh` remains on disk if you want to run it by hand. Limits are fetched hourly; a daily keepalive rotates OAuth refresh tokens so they don't expire from idleness. The dashboard "Refresh now" button still triggers an on-demand fetch via the systemd path unit.
 
 ## Deployment Steps
 
@@ -52,8 +54,10 @@ All three should return a normal greeting. If one says "Not logged in", re-run
 As `luis` on the host (NOT inside any container — the cron MUST run on the host because that's the only context that can write `.credentials.json`):
 
 ```bash
+# Install only the limits/keepalive/alert lines (no generator).
+# Review crontab-entries.txt first; do not re-add the generator.
 ( crontab -l 2>/dev/null; cat /opt/homelab/scripts/claude-ideas/crontab-entries.txt ) | crontab -
-crontab -l | grep claude   # sanity check
+crontab -l   # should show hourly fetch, daily keepalive, hourly alert — no idea-generator
 ```
 
 ### 6. Install the dashboard "Refresh now" trigger watcher
@@ -131,31 +135,28 @@ systemctl --user restart claude-build-watcher
 
 ```bash
 crontab -l
-# After the first run:
-cat /opt/claude-ideas/generator.log
-cat /opt/claude-ideas/project-ideas.jsonl | tail -1 | python3 -m json.tool | head -20
+# After the first hourly fetch (or a dashboard "Refresh now"):
+python3 -m json.tool /opt/claude-ideas/limits.json | head -20
 ```
 
 ## Schedule
 
-Every 4.5 hours, starting at 4am/5am/6am for accounts 1/2/3. The pattern resets at 4am each day (any run that would land after the next day's 4am cutoff is dropped).
+The automatic idea generator is **not scheduled**. Do not add `claude-idea-generator.sh` back to cron unless you deliberately want unattended idea generation.
 
-| Account | Times (UTC)                          |
-|---------|--------------------------------------|
-| 1       | 04:00, 08:30, 13:00, 17:30, 22:00    |
-| 2       | 05:00, 09:30, 14:00, 18:30, 23:00    |
-| 3       | 06:00, 10:30, 15:00, 19:30, 00:00    |
+| Job | Times (America/Tijuana, same as the host clock) |
+|-----|-----------------------------------------------|
+| `fetch-claude-limits.sh` | hourly, at minute 0 |
+| `keepalive-claude-tokens.sh` | daily, 3:17 AM |
+| `alert-claude-limits.sh` | hourly, at minute 5 |
 
-**Total: 15 idea generations per day** across 3 accounts.
-
-Limits are fetched hourly by `fetch-claude-limits.sh`.
+Do not run the limits fetcher more often than hourly — a 3-minute interval produced HTTP 429s. Use the dashboard "Refresh now" button (the `claude-limits-refresh` path unit) for an on-demand update.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
 | `setup-claude-accounts.sh` | One-time install & per-account `claude /login`. The `setup-token` step it offers is no longer needed — leave it skipped |
-| `claude-idea-generator.sh` | Generates one idea (called by cron). Authenticates via `~/.claude-account-N/.credentials.json` under an exclusive `flock` |
+| `claude-idea-generator.sh` | Generates one idea. **On-demand only** (not in cron as of 2026-12-04). Authenticates via `~/.claude-account-N/.credentials.json` under an exclusive `flock` |
 | `fetch-claude-limits.sh` | Hourly: fetches usage limits + refreshes short-lived access tokens. Holds an exclusive flock on `.credentials.json` so it can't race with the keep-alive or generator scripts. Falls back to last-known-good with `stale: true` when refresh fails so the dashboard degrades gracefully |
 | `keepalive-claude-tokens.sh` | Daily: forces a `refresh_token` rotation on every account so refresh tokens don't expire from idleness |
 | `alert-claude-limits.sh` | Hourly: alerts if any account stays in error state for 2+ consecutive checks. Edit `notify()` to wire to ntfy/Home Assistant |
@@ -164,7 +165,7 @@ Limits are fetched hourly by `fetch-claude-limits.sh`.
 | `claude-build-watcher.service` | The watcher itself — install into `~/.config/systemd/user/` (linger required) |
 | `claude-builds.slice` | Resource ceilings shared across all concurrent builds (Memory, Tasks, CPUWeight) |
 | `claude-limits-refresh.path` + `.service` | systemd path watcher: host-side runs `fetch-claude-limits.sh` as `luis` when the dashboard drops `/opt/claude-ideas/.refresh-requested` |
-| `crontab-entries.txt` | Cron entries to paste |
+| `crontab-entries.txt` | Cron entries to paste (hourly fetch, daily keepalive, hourly alert — no generator) |
 
 ## Authentication architecture
 
@@ -178,7 +179,7 @@ We tried switching the generator to long-lived `sk-ant-oat01-` tokens (via
 race. That worked for auth but failed the bigger goal: long-lived tokens
 route through a separate billing bucket that `api.anthropic.com/api/oauth/usage`
 doesn't report, so they don't open the 5-hour subscription session window —
-which was the whole point of running ideas every 4.5 hours. Reverted.
+which was the whole point of running ideas on a 4.5-hour schedule. Reverted. The generator is no longer scheduled; `/login` OAuth is still required for the limits dashboard.
 
 ### `flock`-based serialization on `.credentials.json`
 
@@ -205,12 +206,12 @@ CLAUDE_CONFIG_DIR=$HOME/.claude-account-N claude /login
 
 ## Output
 
-All responses append to: `/opt/claude-ideas/project-ideas.txt`
-Logs at: `/opt/claude-ideas/generator.log`
+If you run the generator by hand, ideas append to `/opt/claude-ideas/project-ideas.jsonl` (legacy `.txt` is unused). Logs go to `/opt/claude-ideas/generator.log`. The dashboard Ideas view reads the JSONL file; an empty file shows an empty list.
 
 ## Notes
 
 - The `CLAUDE_CONFIG_DIR` env var tells Claude Code which account to use
 - `--no-session-persistence` keeps it stateless (no leftover sessions)
 - Each run counts against that account's usage quota
+- The generator is not in cron; only fetch, keepalive, and alert are scheduled
 - If an account's session expires, re-run: `CLAUDE_CONFIG_DIR=~/.claude-account-N claude login`
