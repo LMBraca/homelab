@@ -87,6 +87,18 @@ from datetime import datetime
 LIMITS_FILE         = sys.argv[1]
 STATE_FILE          = sys.argv[2]
 THRESHOLD           = int(sys.argv[3])
+HOME                = os.environ.get("CLAUDE_HOME") or os.environ.get("HOME") or "/home/luis"
+
+def acct_label(acct, entry=None):
+    email = (entry or {}).get("email")
+    if not email:
+        path = os.path.join(HOME, f".claude-account-{acct}", ".claude.json")
+        try:
+            email = (json.load(open(path)).get("oauthAccount") or {}).get("emailAddress")
+        except Exception:
+            email = None
+    return f"account {acct} ({email})" if email else f"account {acct}"
+
 REFRESH_STALE_HOURS = int(sys.argv[4])
 REFRESH_STALE_SEC   = REFRESH_STALE_HOURS * 3600
 
@@ -135,17 +147,17 @@ for acct in ("1", "2", "3"):
         # Alert exactly once per sustained outage
         if s["streak"] >= THRESHOLD and not s.get("alerted"):
             notify(
-                f"Claude account {acct} unhealthy",
+                f"Claude {acct_label(acct, entry)} unhealthy",
                 f"Limits fetch has failed {s['streak']} consecutive times. "
                 f"Last error: {err}. "
-                f"Re-login with: CLAUDE_CONFIG_DIR=~/.claude-account-{acct} claude login",
+                f"Re-login with: /opt/homelab/scripts/claude-ideas/relogin-account.sh start {acct}",
             )
             s["alerted"] = True
     else:
         # Recovered — if we previously alerted, send a recovery note
         if s.get("alerted"):
             notify(
-                f"Claude account {acct} recovered",
+                f"Claude {acct_label(acct, entry)} recovered",
                 f"Limits are loading again after {s.get('streak', 0)} failed checks.",
             )
         s["streak"] = 0
@@ -153,19 +165,17 @@ for acct in ("1", "2", "3"):
         s["last_error"] = None
 
     # ── Refresh-pipeline health check ─────────────────────────────────
-    # This is the leading indicator the 2026-04-22..24 silent outage
-    # lacked. .last_refresh is touched only on a SUCCESSFUL OAuth
-    # rotation. When refresh breaks, this stamp goes stale immediately
-    # — whereas `err` above only appears once access tokens actually
-    # age out and /api/oauth/usage starts 401-ing (24-48h later).
-    # Tracked with its own streak/alert slot so it doesn't collide
-    # with the usage-error state above.
+    # last_refresh_age_seconds is the age of .credentials.json (rewritten
+    # when the CLI refreshes). The hourly fetcher renews tokens within 90
+    # minutes of expiry, so a healthy file is at most ~8h old. If this
+    # stamp goes stale, refresh has stopped. Tracked in its own slot so
+    # it doesn't collide with the usage-error state above.
     rs = state.setdefault(
         f"{acct}_refresh",
         {"streak": 0, "alerted": False, "last_age_sec": None},
     )
     age_sec = entry.get("last_refresh_age_seconds")
-    # age_sec being None means .last_refresh is missing — same
+    # age_sec being None means the credentials file is missing — same
     # severity as "way too old" for our purposes.
     is_stale = (age_sec is None) or (age_sec > REFRESH_STALE_SEC)
     if is_stale:
@@ -173,26 +183,26 @@ for acct in ("1", "2", "3"):
         rs["last_age_sec"] = age_sec
         if rs["streak"] >= THRESHOLD and not rs.get("alerted"):
             if age_sec is None:
-                detail = f"No .last_refresh stamp on account {acct} — refresh has never succeeded."
+                detail = f"No credentials file on {acct_label(acct, entry)} — refresh has never succeeded."
             else:
                 hours = age_sec // 3600
                 detail = (
-                    f"Last successful OAuth refresh was {hours}h ago "
+                    f"Credentials for {acct_label(acct, entry)} were last updated {hours}h ago "
                     f"(threshold {REFRESH_STALE_HOURS}h)."
                 )
             notify(
-                f"Claude account {acct} refresh stale",
+                f"Claude {acct_label(acct, entry)} refresh stale",
                 detail
-                + " Tokens will start 401-ing once access-token lifetime runs out. "
-                  "Check /opt/claude-ideas/keepalive.log; if OAuth is broken re-run "
-                  f"/opt/homelab/scripts/claude-ideas/setup-claude-accounts.sh for account {acct}.",
+                + " Access tokens last ~8 hours. "
+                  "Check /opt/claude-ideas/keepalive.log; if refresh is broken run "
+                  f"/opt/homelab/scripts/claude-ideas/relogin-account.sh start {acct}.",
             )
             rs["alerted"] = True
     else:
         if rs.get("alerted"):
             notify(
-                f"Claude account {acct} refresh recovered",
-                f"OAuth refresh succeeded — .last_refresh is {age_sec//60}m old.",
+                f"Claude {acct_label(acct, entry)} refresh recovered",
+                f"OAuth refresh succeeded — credentials were updated {age_sec//60}m ago.",
             )
         rs["streak"] = 0
         rs["alerted"] = False

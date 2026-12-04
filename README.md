@@ -10,26 +10,24 @@ Personal homelab on Ubuntu 22.04 (`bracas`, Tailscale `100.87.156.88` /
 
 | Service | Location | Port | Description |
 |---|---|---|---|
-| Home Assistant | `digitaltwin/` | 8123 | IoT hub + digital twin entities (host network) |
-| Mosquitto MQTT | `digitaltwin/` | 1883, 9001 | IoT message broker (9001 = websockets) |
-| Zigbee2MQTT | `digitaltwin/` | 8080 | Zigbee bridge (enabled; USB dongle installed, `restart: unless-stopped`) |
-| Digital Twin API | `digitaltwin/api/` | 8000 | REST API for 3D house model |
-| Digital Twin Frontend | `digitaltwin/frontend/` | 8090 | Three.js 3D viewer (nginx static + API proxy) |
+| Home Assistant | `digitaltwin/` | 8123 | IoT hub (host network). Only HA remains in this folder; the folder name is kept so the compose project does not change |
 | Dashboard API | `homelab-dashboard/api/` | 8787 | Flask dashboard — backup, glances, tailscale, HA |
 | Homepage | `homelab-dashboard/` | 3000 (localhost-only) | Internal service dashboard — reach it via Caddy :8088 |
 | Glances | `homelab-dashboard/` | 61208 (localhost-only) | Server monitoring agent |
 | Caddy | `caddy/` (host package) | 8088 | Reverse proxy (HTTP basic auth) → Homepage :3000 |
-| Daytrader | `daytrader/` | 8800 | Strategy-race paper trader (mock accounts, real data) + dashboard |
-| Solsniper | `solsniper/` | 8801 | Solana memecoin bot, **paper mode only** + dashboard |
 | devrules | `devrules/` | 8799 | Shared Claude project-context store (MCP server) |
 | GroupVoyage DB | `groupvoyage/` | 5432, 6379 (localhost-only) | PostGIS 16 + Redis 7 for the GroupVoyage app |
 | Nextcloud | snap `nextcloud` | 80 | File storage (not in this repo; see below) |
-| Netdata | host package | 19999 | Metrics (not in this repo; unit is masked, see below) |
 
-Removed: **Pi-hole** (Dec 3, 2026). The tailnet no longer uses it for DNS
-(it broke phones on cellular when Tailscale had no cellular access). Its
-config was archived on the server at
-`/opt/homelab/backups/pihole-etc-pihole-20261203.tar.gz`. The host's
+Removed on Dec 4, 2026 (cleanup): **Digital Twin** (API, 3D viewer, and its placeholder
+Home Assistant helpers), **Zigbee2MQTT**, **Mosquitto**, **Daytrader**, **Solsniper**,
+**Netdata** (purged on both servers), the ffmpeg and LXD snaps, VS Code server, open-vm-tools
+and the Pi-hole archive. The Daytrader and Solsniper source is still in git history before
+the cleanup commit. The dashboard tabs for the Digital Twin and Daytrader still exist in
+`dashboard.html` until the Copilot cleanup PR lands.
+
+Removed earlier: **Pi-hole** (Dec 3, 2026). The tailnet no longer uses it for DNS
+(it broke phones on cellular when Tailscale had no cellular access). The host's
 `systemd-resolved` still has `DNSStubListener=no` (left over from Pi-hole);
 `/etc/resolv.conf` is managed by Tailscale (100.100.100.100 → 1.1.1.1 / router).
 
@@ -66,14 +64,12 @@ Homepage's `services.yaml` is generated every minute by
 `homelab-build-services.timer` → `homelab-dashboard/build_services.sh`
 (`services.static.yaml` + a generated Tailscale device list).
 
-## Digital Twin (`digitaltwin/`)
+## Home Assistant (`digitaltwin/`)
 
-Three.js 3D home viewer integrated into the main dashboard as a tab.
-
-- **Frontend** at `:8090` — nginx serving static files from `frontend/` (volume-mounted)
-- **API** at `:8000` — Flask with SQLite for device registry and 3D positions
-
-The frontend proxies `/api/` and `/health` to the API container via nginx.
+`digitaltwin/docker-compose.yml` now runs only Home Assistant (`ha-config/`). Its
+`configuration.yaml` is the stock default config; the simulated Digital Twin
+helpers were removed Dec 4, 2026. The previous compose file is kept as
+`docker-compose.yml.bak-20261204-cleanup`.
 
 ## GroupVoyage data services (`groupvoyage/`)
 
@@ -83,12 +79,6 @@ reconstructed from `docker inspect` on Dec 3, 2026. It uses the existing named
 volumes `groupvoyage_postgres_data` / `groupvoyage_redis_data` (declared
 `external`), and binds both ports to `127.0.0.1` only (Redis has no password).
 Credentials go in `groupvoyage/.env` (see `.env.example`).
-
-## Daytrader / Solsniper
-
-Paper-trading bots, built from their folders (`docker compose up -d --build`).
-Runtime state is **not** in git: `data/` (SQLite), `logs/`, `*.pkl` caches and
-`.env` (solsniper RPC endpoints / wallet secret, see `solsniper/.env.example`).
 
 ## Backups
 
@@ -150,14 +140,12 @@ Note: the `nextcloud` snap auto-refreshed from 34.0.2 to 35.0.3 on Dec 3 (a majo
 jump). Consider `sudo snap refresh --hold nextcloud` and refreshing on purpose
 (restic snapshot first).
 
-## Nextcloud / Netdata (not managed here)
+## Nextcloud (not managed here)
 
 - **Nextcloud** is the `nextcloud` snap (data in `/var/snap/nextcloud/common`).
   `nextcloud/config/autoconfig.php` is the only config kept here. Never commit
   `config.php` (it holds secrets).
-- **Netdata** is installed from the host package (`/usr/sbin/netdata`, port 19999).
-  `netdata.service` and `netdata-updater.timer` are **masked**, so it does not
-  start after a reboot. Unmask it if you want it back.
+- Netdata was purged on Dec 4, 2026 (both servers).
 
 ## systemd units, timers, cron (`systemd/`, `scripts/`)
 
@@ -175,15 +163,18 @@ Install: `sudo cp` into `/etc/systemd/system/` (drop-in dirs included), then
 not kept. The legacy host `dashboard-api.service` was retired (the container
 replaced it).
 
-User crontab: `scripts/claude-ideas/crontab-entries.txt`. On the server the
-`claude-idea-generator.sh` lines are currently **commented out (paused)**.
+Scheduling is split: the nightly restic backup and the Homepage `services.yaml`
+rebuild run as **systemd timers** (not cron). The user crontab
+(`scripts/claude-ideas/crontab-entries.txt`) holds only the Claude jobs: hourly
+limits fetch, daily keep-alive, hourly alert check and the 5-minute session warmer.
+The old idea-generator cron and `claude-idea-generator.sh` were removed. The
+dashboard's build feature is still live (`build-watcher.sh` as a user systemd
+service plus `run-build.sh`).
 
 ## Secrets (NOT in this repo)
 
-- `digitaltwin/api/.env` — `HA_TOKEN`, `HA_URL`
 - `homelab-dashboard/api/dashboard-api.env` — `HA_TOKEN`, `NEXTCLOUD_DATA_DIR`, ...
 - `groupvoyage/.env` — Postgres credentials
-- `solsniper/.env` — RPC endpoints / wallet secret
 - `/root/.restic_nextcloud_pass`, Claude account dirs, `oauth-tokens.env`
 
 ## Restore on a new server
@@ -192,17 +183,13 @@ User crontab: `scripts/claude-ideas/crontab-entries.txt`. On the server the
 git clone git@github.com:LMBraca/homelab.git /opt/homelab
 
 # Secrets (from your secret store)
-cp ~/secrets/digitaltwin.env      /opt/homelab/digitaltwin/api/.env
 cp ~/secrets/dashboard-api.env    /opt/homelab/homelab-dashboard/api/dashboard-api.env
 cp ~/secrets/groupvoyage.env      /opt/homelab/groupvoyage/.env
-cp ~/secrets/solsniper.env        /opt/homelab/solsniper/.env
 
 # Start services
 cd /opt/homelab/digitaltwin        && docker compose up -d
 cd /opt/homelab/homelab-dashboard  && docker compose up -d --build
 cd /opt/homelab/groupvoyage        && docker compose up -d
-cd /opt/homelab/daytrader          && docker compose up -d --build
-cd /opt/homelab/solsniper          && docker compose up -d --build
 cd /opt/homelab/devrules           && docker compose up -d --build
 
 # Caddy

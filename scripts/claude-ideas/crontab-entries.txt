@@ -1,37 +1,30 @@
 # ============================================================
-# Claude Project Idea Generator - Cron Schedule
+# Claude limits maintenance — cron schedule
 # ============================================================
-# Every 4.5 hours, starting at 4am / 5am / 6am for accounts 1/2/3.
-# The pattern resets at 4am each day — whatever run would fall
-# after the next day's 4am cutoff is skipped.
-#
-# Per-day runs per account:
-#   Account 1: 04:00, 08:30, 13:00, 17:30, 22:00   (5 runs)
-#   Account 2: 05:00, 09:30, 14:00, 18:30, 23:00   (5 runs)
-#   Account 3: 06:00, 10:30, 15:00, 19:30, 00:00   (5 runs)
+# The old claude-idea-generator.sh cron was removed on 2026-12-04;
+# do not re-add it. Ideas now come from the session warmer below
+# (IDEAS=on in /opt/claude-ideas/warmer.conf).
 #
 # To install: crontab -e  (then paste the lines below,
 # replacing any existing claude-idea-generator / fetch-claude-limits /
 # keepalive-claude-tokens / alert-claude-limits lines)
 # ============================================================
 
-# Account 1: 04:00, 08:30, 13:00, 17:30, 22:00
-# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 0  4,13,22  * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 1
-# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 30 8,17     * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 1
+# Fetch live session + weekly limits from api.claude.ai every hour.
+# Also renews access tokens that will expire within 90 minutes, so the
+# 8-hour tokens stay valid without a more frequent keepalive.
+# (every-3-minute polling caused HTTP 429s; do not tighten this)
+0 * * * * /opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh
 
-# Account 2: 05:00, 09:30, 14:00, 18:30, 23:00
-# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 0  5,14,23  * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 2
-# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 30 9,18     * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 2
-
-# Account 3: 06:00, 10:30, 15:00, 19:30, 00:00
-# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 0  0,6,15   * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 3
-# PAUSED 2026-12-03 (was broken since Jun 16 by CRLF; re-enable if wanted): 30 10,19    * * * /opt/homelab/scripts/claude-ideas/claude-idea-generator.sh 3
-
-# Fetch live session + weekly limits from api.claude.ai every hour
-*/3 * * * * /opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh
-
-# Daily OAuth refresh-token keep-alive (3:17 AM — offset from the hourly fetcher)
+# Daily backup keep-alive at 3:17 AM (the hourly fetcher is the primary renewer)
 17 3 * * * /opt/homelab/scripts/claude-ideas/keepalive-claude-tokens.sh
 
 # Hourly alert check on limits.json (5 minutes after the fetcher writes it)
 5 * * * * /opt/homelab/scripts/claude-ideas/alert-claude-limits.sh
+
+# Keep a 5-hour session window open on each account. Each start runs the
+# software idea generator (idea-job.py) instead of a plain "hi" when
+# IDEAS=on; falls back to the plain ping if the generator can't start.
+# Starts at 04:00 America/Tijuana and again after each reset, until 23:00.
+# Times are in /opt/claude-ideas/warmer.conf.
+*/5 * * * * /opt/homelab/scripts/claude-ideas/session-warmer.sh

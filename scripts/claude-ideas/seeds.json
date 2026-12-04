@@ -1,0 +1,30 @@
+{
+ "domains": [
+  "healthcare practice administration", "veterinary clinics", "mental-health practitioners' admin", "physical therapy and rehab clinics",
+  "K-12 school and teacher workflows", "university research labs and academic workflow", "tutoring and online course creators", "language learning (not another flashcard app)",
+  "law-firm and legal-ops back office", "tenant and landlord paperwork", "property management and real estate agents", "construction and contractors",
+  "field-service trades (HVAC, plumbing, electrical)", "logistics, freight and delivery dispatch", "e-commerce store operations", "restaurants and food service ops",
+  "recruiting and hiring workflows", "HR and employee onboarding for small teams", "sales operations and CRM hygiene", "marketing ops and content workflows",
+  "customer support operations", "creator economy and newsletter writers", "podcasting and audio production workflow", "video editing and post-production workflow",
+  "game development and modding communities", "esports and amateur sports leagues (software side)", "fitness coaching businesses", "nonprofits and volunteer coordination",
+  "local government, permits and civic data", "insurance agents and claims paperwork", "accounting and bookkeeping for freelancers", "small-business tax and compliance deadlines",
+  "personal finance planning (not an expense tracker)", "travel agents and group trips", "event and wedding planners", "agriculture and farm record-keeping (software only)",
+  "climate and carbon reporting for SMBs", "manufacturing plant software (MES-lite, scheduling, no hardware)", "fleet and vehicle maintenance records", "journalism and newsroom tooling",
+  "open-source maintainers' workload", "developer productivity and code review", "API integration and webhook reliability", "data engineering and analytics QA",
+  "security and compliance automation (SOC 2, GDPR) for startups", "accessibility testing and remediation", "localization and translation workflow", "procurement and vendor management",
+  "childcare and senior-care administration", "immigration and visa paperwork assistance", "subscription businesses: churn and billing recovery", "QA and software testing tools",
+  "observability and incident response for tiny teams", "AI evaluation, prompt testing and guardrails tooling", "spreadsheet-to-app replacement for ops teams", "church, club and association management"
+ ],
+ "angles": [
+  "replace a painful spreadsheet-and-email workflow that a specific profession runs on",
+  "automate a mandatory paperwork or compliance chore that small businesses dread",
+  "a tool for a profession that still runs on WhatsApp, PDFs and phone calls",
+  "a developer tool that saves a specific kind of engineer hours every week",
+  "a data product built on an under-used public dataset or API",
+  "human-in-the-loop automation of a recurring back-office task",
+  "vertical SaaS for a niche of fewer than 50,000 businesses that big vendors ignore",
+  "an open-source-core tool with a paid hosted version",
+  "fix the worst step in a workflow that people complain about publicly (reviews, forums, subreddits)",
+  "an unbundled feature that users of a big incumbent product constantly ask for"
+ ]
+}
