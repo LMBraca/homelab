@@ -215,3 +215,25 @@ If you run the generator by hand, ideas append to `/opt/claude-ideas/project-ide
 - Each run counts against that account's usage quota
 - The generator is not in cron; only fetch, keepalive, and alert are scheduled
 - If an account's session expires, re-run: `CLAUDE_CONFIG_DIR=~/.claude-account-N claude login`
+
+## Auth model and re-login (2026-12-04)
+
+The Claude Code CLI owns `~/.claude-account-N/.credentials.json` (it rotates the
+single-use refresh token). `fetch-claude-limits.sh` and `keepalive-claude-tokens.sh`
+only READ it (shared helper: `claude_creds.py`). When an access token is expired
+they have the CLI refresh it with one tiny headless `claude -p` call, then re-read
+the file. They never call the OAuth endpoint and never write credentials.
+
+* `api.anthropic.com/api/oauth/usage` rate-limits **per account token** (HTTP 429,
+  `Retry-After` ~900 s); a missing/garbage token gets 401. Polling with an expired
+  token every few minutes kept the 429 alive. The fetcher never sends an expired
+  token and honours Retry-After via `/opt/claude-ideas/limits-state.json`
+  (backoff resets automatically when the credentials file changes, e.g. after login).
+* Failures never wipe data: last-good values stay, flagged `stale`, with `error`.
+* `claude auth status` only reads local files; it says "loggedIn" even with dead
+  tokens. Use `relogin-account.sh status` to see real token state.
+* `claude auth login` has no prompt to paste the authorization code, so it cannot
+  be completed from a remote shell. Use `relogin-account.sh start N` (prints a URL),
+  approve in any browser, then `relogin-account.sh paste N 'code#state'`.
+* Claude's hard sign-in lifetime cannot be extended by use; when it ends the
+  keepalive/alert logs say "login expired" and the account needs `relogin-account.sh`.
