@@ -1222,8 +1222,8 @@ CHAT_SESSION_TTL     = 7 * 86400  # auto-expire dormant sessions after a week
 # Default homelab-specific context. This is the *what your tools can see* part
 # of the system prompt — informational, not a rule. Editable as a textarea in
 # the settings page.
-CHAT_DEFAULT_CONTEXT = """- Homelab runs Docker services: dashboard-api (Flask, this app), homepage, glances, Nextcloud backup target, Home Assistant twin, Caddy reverse proxy.
-- Idea generator scripts: `/home/luis/scripts/claude-ideas/claude-idea-generator.sh`, build runner, watcher.
+CHAT_DEFAULT_CONTEXT = """- Homelab runs Docker services: dashboard-api (Flask, this app), homepage, glances, Nextcloud backup target, Home Assistant, Caddy reverse proxy.
+- Idea generator scripts, build runner, watcher.
 - Data files: `/opt/claude-ideas/{project-ideas.jsonl, graveyard.jsonl, notes.jsonl, generator.log, limits.json}`. Built projects live at `/home/luis/claude-builds/<slug>/`.
 - The dashboard source (your own code) is your working directory: `/app/{app.py, dashboard.html}`. The data dirs `/opt/claude-ideas` and `/home/luis/claude-builds` are also readable."""
 
@@ -1367,7 +1367,6 @@ SETTINGS_DEFAULTS = {
         "poll_servers_sec":       10,
         "poll_storage_sec":       60,
         "poll_backup_sec":         4,
-        "poll_twin_sec":           8,
         "poll_tailscale_sec":     30,
         "poll_notes_sec":         30,
         "poll_ideas_sec":         60,
@@ -1470,7 +1469,6 @@ SETTINGS_VALIDATORS = {
     ("dashboard", "poll_servers_sec"):        _validate_int(2, 3600),
     ("dashboard", "poll_storage_sec"):        _validate_int(5, 3600),
     ("dashboard", "poll_backup_sec"):         _validate_int(1, 3600),
-    ("dashboard", "poll_twin_sec"):           _validate_int(2, 3600),
     ("dashboard", "poll_tailscale_sec"):      _validate_int(5, 3600),
     ("dashboard", "poll_notes_sec"):          _validate_int(5, 3600),
     ("dashboard", "poll_ideas_sec"):          _validate_int(5, 3600),

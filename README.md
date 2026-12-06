@@ -23,8 +23,7 @@ Removed on Dec 4, 2026 (cleanup): **Digital Twin** (API, 3D viewer, and its plac
 Home Assistant helpers), **Zigbee2MQTT**, **Mosquitto**, **Daytrader**, **Solsniper**,
 **Netdata** (purged on both servers), the ffmpeg and LXD snaps, VS Code server, open-vm-tools
 and the Pi-hole archive. The Daytrader and Solsniper source is still in git history before
-the cleanup commit. The dashboard tabs for the Digital Twin and Daytrader still exist in
-`dashboard.html` until the Copilot cleanup PR lands.
+the cleanup commit.
 
 Removed earlier: **Pi-hole** (Dec 3, 2026). The tailnet no longer uses it for DNS
 (it broke phones on cellular when Tailscale had no cellular access). The host's
