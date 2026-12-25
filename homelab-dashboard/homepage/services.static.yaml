@@ -73,3 +73,21 @@
             - /
           uptime: true
           cputemp: true
+
+- Projects:
+    - Project Status:
+        href: http://100.87.156.88:8787/#projects
+        description: Vercel sites, repos, domains and app stores (daily check)
+        widget:
+          type: customapi
+          url: http://dashboard-api:8787/api/projects/summary
+          refreshInterval: 600000
+          mappings:
+            - field: sites
+              label: "Sites online"
+            - field: fix
+              label: "Fix now"
+            - field: look
+              label: "Look at"
+            - field: checked
+              label: "Checked"

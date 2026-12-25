@@ -55,9 +55,19 @@ restarts, which broke `/api/tailscale/peers`.
 | `/api/ha/control` | POST | Toggle/control a HA entity |
 | `/api/nextcloud-disk-fields` | GET | Nextcloud data directory disk usage |
 | `/api/backup-disk-fields` | GET | Backup server root disk usage (via Glances) |
+| `/api/projects/status` | GET | Daily project check: results, routine and morning reports |
+| `/api/projects/summary` | GET | Flat summary of the same check for the Homepage widget |
 
 The `/api/pihole/summary` endpoint is still in the code but unused since
 Pi-hole was removed.
+
+The **projects** tab (`:8787/#projects`) shows the daily check of the Vercel projects.
+The check is `scripts/project-status/daily.py`, run by `luis`'s crontab at 8:10 AM
+(`10 8 * * *`). It only reads: Vercel, GitHub, domains, databases and the app stores.
+Claude (accounts 1 and 3) reads the site errors and writes the report; without
+Claude a plain report is written. Results are in `/home/luis/project-status`
+(mounted read-only) and keys in `/home/luis/.config/project-status`. Neither is in
+git because the repo is public. Add or replace keys with `scripts/project-status/add-keys.sh`.
 
 Homepage's `services.yaml` is generated every minute by
 `homelab-build-services.timer` → `homelab-dashboard/build_services.sh`

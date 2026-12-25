@@ -621,6 +621,48 @@ header{
   .idea-hdr{min-height:48px}
 }
 
+/* ═══════════════ PROJECTS PAGE ═══════════════ */
+.pj-list{list-style:none}
+.pj-item{display:grid;grid-template-columns:190px 1fr auto;gap:4px 16px;padding:9px 0;border-top:1px dashed var(--line);font-size:12px}
+.pj-item:first-child{border-top:none;padding-top:0}
+.pj-item:last-child{padding-bottom:0}
+.pj-name{color:var(--fg);font-weight:600}
+.pj-dim{color:var(--fg2)}
+.pj-area,.pj-do{display:block;color:var(--fg2);font-weight:400}
+.pj-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.pj-link:hover{color:var(--fg)}
+.pj-scroll{overflow-x:auto}
+.pj-table{width:100%;border-collapse:collapse;font-size:11px;text-align:left}
+.pj-table th{padding:0 12px 7px 0;font-weight:400;color:var(--fg2);white-space:nowrap}
+.pj-table td{padding:8px 12px 8px 0;border-top:1px solid var(--line);vertical-align:top}
+.pj-open{font-weight:600;color:var(--fg);text-align:left;white-space:nowrap}
+.pj-open::before{content:"+ ";color:var(--accent)}
+.pj-open[aria-expanded="true"]::before{content:"- "}
+.pj-open:hover{color:var(--accent)}
+.pj-st{display:inline-flex;gap:6px;align-items:baseline}
+.pj-ok{color:var(--ok)}.pj-wait{color:var(--cyan)}.pj-look{color:var(--warn)}.pj-fix{color:var(--err)}.pj-off,.pj-unknown{color:var(--fg2)}
+.pj-facts{font-size:12px;display:grid;grid-template-columns:110px 1fr;gap:5px 14px;padding:2px 0 6px 14px}
+.pj-facts dt{color:var(--fg2)}
+.pj-facts dd{overflow-wrap:anywhere}
+.pj-report{font-size:12px;line-height:1.65;max-width:90ch;overflow-wrap:anywhere}
+.pj-report p,.pj-report ul,.pj-report ol{margin-bottom:10px}
+.pj-report ul,.pj-report ol{padding-left:24px}
+.pj-report b{color:var(--accent)}
+.pj-stale{border:1px solid var(--warn);color:var(--warn);padding:8px 12px;margin-bottom:14px;font-size:12px}
+@media(max-width:720px){
+  #page-projects .section-row{grid-column:1/-1}
+  .pj-item{grid-template-columns:1fr}
+  .pj-table thead{display:none}
+  .pj-table tr{display:block;border-top:1px solid var(--line);padding:8px 0}
+  .pj-table tr[hidden]{display:none}
+  .pj-table td{display:grid;grid-template-columns:96px 1fr;gap:10px;border:none;padding:3px 0}
+  .pj-table td::before{content:attr(data-label);color:var(--fg2)}
+  .pj-table td.pj-wide{display:block}
+  .pj-table td.pj-wide::before{content:none}
+  .pj-facts{grid-template-columns:1fr;gap:0;padding-left:0}
+  .pj-facts dd{margin-bottom:7px}
+}
+
 /* ═══════════════ SETTINGS PAGE ═══════════════ */
 .set-wrap{display:flex;flex-direction:column;gap:14px}
 .set-section{background:var(--panel);border:1px solid var(--line);padding:14px 16px}
@@ -858,6 +900,7 @@ header{
 
   <nav class="nav" id="nav">
     <button class="nav-btn active" data-view="home"     onclick="showView('home')">dashboard</button>
+    <button class="nav-btn"        data-view="projects" onclick="showView('projects')">projects</button>
     <button class="nav-btn"        data-view="claude"   onclick="showView('claude')">claude</button>
     <button class="nav-btn"        data-view="settings" onclick="showView('settings')">settings</button>
   </nav>
@@ -881,6 +924,7 @@ header{
 <!-- ═══════════════ APP ═══════════════ -->
 <div id="app">
   <div class="view active" id="view-home"><div class="page" id="page-home"></div></div>
+  <div class="view" id="view-projects"><div class="page" id="page-projects"><div class="loading">$ loading…</div></div></div>
   <div class="view" id="view-claude"><div class="page" id="page-claude"></div></div>
   <div class="view" id="view-settings"><div class="page" id="page-settings"></div></div>
 </div>
@@ -1179,9 +1223,108 @@ let _settingsLoaded=false;
 function showView(name){
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
+  if(name==='projects' && !_projectsLoaded){ _projectsLoaded=true; loadProjects(); setInterval(loadProjects, 10*60000); }
   if(name==='claude' && !_claudeLoaded){ _claudeLoaded=true; initClaude(); }
   if(name==='settings' && !_settingsLoaded){ _settingsLoaded=true; initSettings(); }
   try{ localStorage.setItem('_lastView', name); }catch{}
+}
+
+/* ═══════════════ PROJECTS PAGE ═══════════════ */
+// Results of the daily project check. The check runs on Luis's PC and copies its
+// files to ~/project-status on this server; this page only reads them.
+let _projectsLoaded=false;
+const PJ_AREAS=[['website','website'],['deployment','deployment'],['repo','repo'],['domain','domain'],['database','database'],['app_store','app store'],['google_play','google play']];
+const PJ_MARK={ok:'●',wait:'○',look:'▲',fix:'■',off:'–',unknown:'?'};
+const _pjOpen=new Set();
+// Built with textContent on purpose: names and titles here come from other sites.
+function pj(tag,cls,...kids){ const e=document.createElement(tag); if(cls) e.className=cls; e.append(...kids.filter(k=>k!=null)); return e; }
+function pjLink(url,text){ if(!/^https?:\/\//.test(url||'')) return null; const a=pj('a','pj-link',text); a.href=url; a.target='_blank'; a.rel='noopener'; return a; }
+function pjState(level,word){ const m=pj('span','pj-'+level,PJ_MARK[level]||'?'); m.setAttribute('aria-hidden','true'); return pj('span','pj-st',m,pj('span',level==='off'?'pj-dim':'',word)); }
+function pjWhen(iso){ return new Date(iso).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }
+function pjDay(d){ return d&&/^\d{4}-/.test(d) ? new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : (d||'—'); }
+function pjBox(title,sub,body,right){ const h=pj('div','box-hdr',pj('span','box-hdr-title',title),pj('span','box-hdr-sub','· '+sub)); if(right) h.append(pj('div','box-hdr-right',right)); return pj('div','box',h,pj('div','box-body',body)); }
+function pjSection(name){ return pj('div','section-row',pj('div','section-label',name),pj('div','section-rule')); }
+function pjCol(n,box){ return pj('div','col-'+n,box); }
+
+// The morning report is short markdown: paragraphs, bullets, **bold**, [links](…), \`code\`.
+function pjInline(text){
+  const out=[]; let i=0;
+  for(const m of text.matchAll(/\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|\`([^\`]+)\`/g)){
+    out.push(text.slice(i,m.index)); i=m.index+m[0].length;
+    out.push(m[1]!=null ? pj('b','',...pjInline(m[1])) : m[2]!=null ? (pjLink(m[3],m[2])||m[2]) : pj('code','',m[4]));
+  }
+  out.push(text.slice(i)); return out;
+}
+function pjReport(text){
+  const box=pj('div','pj-report'); let list=null;
+  for(const line of text.split(/\r?\n/)){
+    const b=line.match(/^\s*([-*]|\d+\.)\s+(.*)/);
+    if(b){ const kind=/\d/.test(b[1])?'OL':'UL'; if(!list||list.tagName!==kind){ list=pj(kind); box.append(list); } list.append(pj('li','',...pjInline(b[2]))); continue; }
+    if(!line.trim()) continue; list=null;
+    const h=line.match(/^#+\s+(.*)/); box.append(h ? pj('p','',pj('b','',h[1])) : pj('p','',...pjInline(line)));
+  }
+  return box;
+}
+function pjNeeds(rows){
+  return pj('ul','pj-list',...rows.map(r=>pj('li','pj-item',
+    pj('div','pj-name',r.project,pj('span','pj-area',r.area)),
+    pj('div','',r.problem,pj('span','pj-do',r.action)),
+    pj('div','',pjLink(r.url,'open')))));
+}
+function pjTable(rows){
+  const head=pj('tr','',...['project',...PJ_AREAS.map(a=>a[1])].map(t=>{ const th=pj('th','',t); th.scope='col'; return th; })), body=pj('tbody');
+  rows.forEach((p,i)=>{
+    const btn=pj('button','pj-open',p.project), name=pj('td','',btn), tr=pj('tr','',name), facts=pj('dl','pj-facts');
+    name.dataset.label='project'; btn.type='button';
+    for(const [key,label] of PJ_AREAS){ const c=p.cells[key], td=pj('td','',pjState(c.level,c.word)); td.dataset.label=label; tr.append(td); }
+    const fact=(k,t,url)=>{ const dd=pj('dd','',t), a=pjLink(url,'open'); if(a) dd.append(' ',a); facts.append(pj('dt','',k),dd); };
+    fact('about',p.about+(p.repo_name?'. Repo '+p.repo_name:'')+'.');
+    for(const [key,label] of PJ_AREAS){ const c=p.cells[key]; if(c.word!=='No app') fact(label,(c.word+'. '+c.detail).trim(),c.url); }
+    if(!p.app_only) fact('site errors',p.errors+'.');
+    const cell=pj('td','pj-wide',facts); cell.colSpan=PJ_AREAS.length+1; const detail=pj('tr','',cell); detail.id='pj-detail-'+i;
+    const show=()=>{ const on=_pjOpen.has(p.project); detail.hidden=!on; btn.setAttribute('aria-expanded',String(on)); };
+    btn.setAttribute('aria-controls',detail.id); btn.onclick=()=>{ _pjOpen.has(p.project)?_pjOpen.delete(p.project):_pjOpen.add(p.project); show(); }; show();
+    body.append(tr,detail);
+  });
+  return pj('div','pj-scroll',pj('table','pj-table',pj('thead','',head),body));
+}
+function pjSmallTable(cols,rows){
+  return pj('div','pj-scroll',pj('table','pj-table',pj('thead','',pj('tr','',...cols.map(c=>pj('th','',c)))),pj('tbody','',...rows.map(r=>pj('tr','',...r.map((v,i)=>{ const td=pj('td','',v); td.dataset.label=cols[i]; return td; }))))));
+}
+async function loadProjects(){
+  const page=$('page-projects'); let d;
+  try{ d=await api('/api/projects/status'); }
+  catch(e){ page.replaceChildren(pjBox('projects','daily check',pj('div','pj-dim',e.status===404?'No results yet. They arrive after the next daily check.':'The results could not be read. Press refresh to try again.'))); return; }
+  const s=d.status, sum=s.summary[0], all=sum.online===sum.total, pick=g=>s.attention.filter(a=>a.group===g), out=[];
+  if(Date.now()-new Date(s.checkedAt)>30*3600e3) out.push(pj('div','pj-stale','These results are from '+pjWhen(s.checkedAt)+'. The morning check on this server did not finish since then; its log is ~/project-status/cron.log.'));
+  const stat=(label,val,cls,sub)=>pj('div','hero-stat',pj('div','hero-stat-label',label),pj('div','hero-stat-val '+cls,String(val)),pj('div','hero-stat-sub',sub));
+  out.push(pj('div','hero',
+    pj('div','',pj('div','hero-kicker','> projects · checked '+pjWhen(s.checkedAt)),
+      pj('div','hero-title',pj('span',all?'ok':'err',all?'all '+sum.total+' sites are online. ':sum.online+' of '+sum.total+' sites are online. '),pj('span',sum.fix?'err':'dim',sum.fix?sum.fix+' to fix now.':'nothing to fix now.'))),
+    stat('to look at',sum.look,sum.look?'warn':'','when you have time'),
+    stat('waiting',sum.waiting,'','on Apple, Google or testers')));
+  const g=pj('div','grid'); out.push(g);
+  g.append(pjSection('morning report'));
+  if(d.reports.length){
+    const holder=pj('div','',pjReport(d.reports[0].text)); let choose=null;
+    if(d.reports.length>1){ choose=pj('select','field-select',...d.reports.map((r,i)=>{ const o=pj('option','',pjDay(r.date)); o.value=i; return o; })); choose.style.width='auto'; choose.setAttribute('aria-label','Choose a day'); choose.onchange=()=>holder.replaceChildren(pjReport(d.reports[choose.value].text)); }
+    g.append(pjCol(12,pjBox('report',d.reports.length>1?'choose a day':pjDay(d.reports[0].date),holder,choose)));
+  } else g.append(pjCol(12,pjBox('report','written by claude',pj('div','pj-dim','The first report arrives with the next daily check.'))));
+  g.append(pjSection('what needs you'));
+  for(const [name,title,sub] of [['Fix now','fix now','first'],['Look at','look at','when you have time'],['Waiting','waiting','on others']]){ const rows=pick(name); if(rows.length) g.append(pjCol(12,pjBox(title,sub,pjNeeds(rows),pj('span','box-hdr-badge '+(name==='Fix now'?'badge-err':name==='Look at'?'badge-warn':''),String(rows.length))))); }
+  if(!s.attention.length) g.append(pjCol(12,pjBox('all clear','nothing open',pj('div','pj-dim','Nothing needs you right now.'))));
+  g.append(pjSection('all projects'), pjCol(12,pjBox('projects','press a name for details and links',pjTable(s.projects))));
+  g.append(pjSection('history and dates'),
+    pjCol(6,pjBox('what changed','newest first',s.changes.length?pjSmallTable(['day','project','change'],s.changes.slice(0,12).map(c=>[pjDay(c.at),c.project,pjState({better:'ok',worse:'fix'}[c.direction]||'wait',c.area+': '+c.change)])):pj('div','pj-dim','Nothing has changed yet.'))),
+    pjCol(6,pjBox('domains','paid until',pjSmallTable(['domain','project','ends','days left'],s.renewals.map(r=>[pjState(r.level,r.domain),r.project,pjDay(r.ends),r.days_left==null?'—':String(r.days_left)])))));
+  const r=d.routine||{};
+  g.append(pjSection('routine'), pjCol(12,pjBox(r.name||'daily check',r.schedule||'every morning',pj('dl','pj-facts',
+    pj('dt','','last check'),pj('dd','',pjWhen(s.checkedAt)),
+    pj('dt','','stores read'),pj('dd','',s.storesReadAt?pjWhen(s.storesReadAt):'not yet'),
+    pj('dt','','runs on'),pj('dd','',r.runsOn||'this server'),
+    pj('dt','','not read'),pj('dd','',s.notRead.length?s.notRead.join(', '):'nothing was missed'),
+    pj('dt','','report by'),pj('dd','',r.writtenBy||'—')))));
+  page.replaceChildren(...out);
 }
 
 /* ═══════════════ CLOCK ═══════════════ */
@@ -1582,6 +1725,7 @@ async function refreshAll(){
   const icon=$('refresh-icon');
   if(icon){ icon.style.transform='rotate(360deg)'; setTimeout(()=>icon.style.transform='',500); }
   const jobs = [ loadServer('main'), loadServer('backup'), loadNextcloudStorage(), loadBackupStorage(), loadBackup(), loadTailscale() ];
+  if(_projectsLoaded) jobs.push(loadProjects());
   if(_claudeLoaded) jobs.push(loadClaudeUsage(), loadIdeas(), loadBuilds());
   await Promise.allSettled(jobs);
 }
@@ -2690,7 +2834,8 @@ bootDashboard();
 // Restore last view
 try{
   const v = localStorage.getItem('_lastView');
-  if(v === 'claude' || v === 'settings') showView(v);
+  if(location.hash === '#projects') showView('projects');
+  else if(v === 'claude' || v === 'settings' || v === 'projects') showView(v);
 }catch{}
 
 /* ═══════════════ SETTINGS PAGE ═══════════════ */

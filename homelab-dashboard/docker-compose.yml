@@ -66,5 +66,7 @@ services:
       - /home/luis/scripts/claude-ideas/run-build.sh:/home/luis/scripts/claude-ideas/run-build.sh:ro
       # Fetch limits script (host-side, read-only — called by refresh-limits endpoint)
       - /opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh:/opt/homelab/scripts/claude-ideas/fetch-claude-limits.sh:ro
+      # Results of the daily project check (scripts/project-status, not in git)
+      - /home/luis/project-status:/data/project-status:ro
       # Built projects dir (for listing/deleting)
       - /home/luis/claude-builds:/home/luis/claude-builds
