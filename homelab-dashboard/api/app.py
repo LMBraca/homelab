@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 import uuid
@@ -121,6 +122,49 @@ def glances(server):
         })
     except Exception as e:
         return jsonify({"error": str(e)}), 502
+
+# ── Projects (daily check) ────────────────────────────────────
+# scripts/project-status/daily.py writes status.json, routine.json and
+# reports/YYYY-MM-DD.md to ~/project-status on this server (mounted read-only).
+PROJECT_STATUS_DIR = os.environ.get("PROJECT_STATUS_DIR", "/data/project-status")
+
+def _project_file(name):
+    with open(os.path.join(PROJECT_STATUS_DIR, name), encoding="utf-8") as f:
+        return f.read()
+
+@app.get("/api/projects/status")
+def projects_status():
+    try:
+        status = json.loads(_project_file("status.json"))
+    except FileNotFoundError:
+        return jsonify({"error": "no results yet"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    try:
+        routine = json.loads(_project_file("routine.json"))
+    except Exception:
+        routine = {}
+    reports = []
+    try:
+        names = os.listdir(os.path.join(PROJECT_STATUS_DIR, "reports"))
+    except FileNotFoundError:
+        names = []
+    for name in sorted((n for n in names if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.md", n)), reverse=True)[:30]:
+        reports.append({"date": name[:10], "text": _project_file(os.path.join("reports", name))[:20000]})
+    return jsonify({"status": status, "routine": routine, "reports": reports})
+
+# Flat version for the Homepage widget.
+@app.get("/api/projects/summary")
+def projects_summary():
+    try:
+        s = json.loads(_project_file("status.json"))
+        n = s["summary"][0]
+        return jsonify({"sites": f"{n['online']} of {n['total']}", "fix": n["fix"], "look": n["look"],
+                        "checked": iso_to_age_label(s["checkedAt"])})
+    except FileNotFoundError:
+        return jsonify({"error": "no results yet"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 # ── Tailscale ──────────────────────────────────────────────────────────
 
