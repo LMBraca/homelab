@@ -38,7 +38,8 @@ services:
     container_name: dashboard-api
     restart: unless-stopped
     ports:
-      - "8787:8787"
+      # Localhost only. Caddy serves it on the Tailscale address (caddy/Caddyfile).
+      - "${PUBLISH_ON:-127.0.0.1}:8787:8787"
     environment:
       - TZ=America/Los_Angeles
     env_file:

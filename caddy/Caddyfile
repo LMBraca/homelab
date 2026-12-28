@@ -1,7 +1,35 @@
-http://100.87.156.88:8088 {
-  basicauth /* {
-    luis $2a$14$ghvGz.FG6OIGb5QPy98PvOChV.5kHjrq471QzEWb4tx6C98JI1GkG
-  }
+# Serves the home lab pages on the server's Tailscale address.
+# The login hash and the device list are in /etc/caddy/homelab.private, never in git.
+# caddy/install.sh creates that file.
+import /etc/caddy/homelab.private
 
-  reverse_proxy 127.0.0.1:3000
+# Refuses requests that another website sends through your browser.
+(same_site) {
+	@foreign {
+		header Origin *
+		not header Origin http://{http.request.hostport}
+	}
+	respond @foreign 403
+}
+
+# Homepage
+http://100.87.156.88:8088 {
+	import login
+	reverse_proxy 127.0.0.1:3000
+}
+
+# Dashboard
+http://100.87.156.88:8787, http://bracas:8787, http://bracas.tailb8843e.ts.net:8787 {
+	bind 100.87.156.88
+	import login
+	import same_site
+	reverse_proxy 127.0.0.1:8787
+}
+
+# devrules is used by programs, so it checks the device instead of a password.
+http://100.87.156.88:8799, http://bracas:8799, http://bracas.tailb8843e.ts.net:8799 {
+	bind 100.87.156.88
+	import devices
+	import same_site
+	reverse_proxy 127.0.0.1:8799
 }
