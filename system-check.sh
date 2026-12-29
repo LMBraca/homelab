@@ -162,6 +162,10 @@ check_http() {
 check_http "Dashboard API /api/ha/summary" "http://localhost:8787/api/ha/summary" "200"
 check_http "Home Assistant"             "http://localhost:8123"            "200"
 check_http "Nextcloud"                  "http://localhost/login"           "200"
+# Through Caddy: the pages must ask for a login, and devrules must know this server.
+check_http "Homepage login"             "http://100.87.156.88:8088/"       "401"
+check_http "Dashboard login"            "http://100.87.156.88:8787/"       "401"
+check_http "devrules"                   "http://100.87.156.88:8799/health" "200"
 
 # ── 5. Systemd services ────────────────────────────────────────────────
 section "System Services"

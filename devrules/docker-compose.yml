@@ -6,7 +6,8 @@ services:
     container_name: devrules
     restart: unless-stopped
     ports:
-      - "8799:8799"
+      # Localhost only. Caddy serves it on the Tailscale address (caddy/Caddyfile).
+      - "${PUBLISH_ON:-127.0.0.1}:8799:8799"
     volumes:
       # Context store lives outside the app dir so redeploys never touch it.
       - /opt/devrules:/data

@@ -7,7 +7,8 @@ limit runs out — or moving between your Mac and desktop — never loses contex
 lives on the homelab.
 
 Part of the homelab stack: deploys via `../push-to-server.sh`, runs as its own
-container on `:8799`, stores data at `/opt/devrules`.
+container on `:8799`, stores data at `/opt/devrules`. Caddy serves it to listed
+devices only (see Caddy in the main README).
 
 ## How it works
 
@@ -68,6 +69,9 @@ curl http://100.87.156.88:8799/health      # {"ok":true,"service":"devrules"}
 Browse the store at <http://100.87.156.88:8799/>.
 
 ## Set up each device (run once per device)
+
+First add the device's Tailscale IP to the list on the server (see Caddy in the main
+README). A device that is not on it gets a 403.
 
 One installer wires the MCP + the read/write hooks into **every Claude config
 dir on the machine** (so all your accounts get it, not just the default). It

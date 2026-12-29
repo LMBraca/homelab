@@ -11,11 +11,11 @@ Personal homelab on Ubuntu 22.04 (`bracas`, Tailscale `100.87.156.88` /
 | Service | Location | Port | Description |
 |---|---|---|---|
 | Home Assistant | `digitaltwin/` | 8123 | IoT hub (host network). Only HA remains in this folder; the folder name is kept so the compose project does not change |
-| Dashboard API | `homelab-dashboard/api/` | 8787 | Flask dashboard — backup, glances, tailscale, HA |
+| Dashboard API | `homelab-dashboard/api/` | 8787 (localhost-only) | Flask dashboard — backup, glances, tailscale, HA. Reach it via Caddy on the same port |
 | Homepage | `homelab-dashboard/` | 3000 (localhost-only) | Internal service dashboard — reach it via Caddy :8088 |
 | Glances | `homelab-dashboard/` | 61208 (localhost-only) | Server monitoring agent |
-| Caddy | `caddy/` (host package) | 8088 | Reverse proxy (HTTP basic auth) → Homepage :3000 |
-| devrules | `devrules/` | 8799 | Shared Claude project-context store (MCP server) |
+| Caddy | `caddy/` (host package) | 8088, 8787, 8799 | Serves Homepage, the dashboard and devrules on the Tailscale address |
+| devrules | `devrules/` | 8799 (localhost-only) | Shared Claude project-context store (MCP server). Reach it via Caddy on the same port |
 | GroupVoyage DB | `groupvoyage/` | 5432, 6379 (localhost-only) | PostGIS 16 + Redis 7 for the GroupVoyage app |
 | Nextcloud | snap `nextcloud` | 80 | File storage (not in this repo; see below) |
 
@@ -33,6 +33,20 @@ Removed earlier: **Pi-hole** (Dec 3, 2026). The tailnet no longer uses it for DN
 Backup server (`bracasbck`, separate laptop): port 8081 — see below.
 
 ---
+
+## Caddy (`caddy/`)
+
+Homepage, the dashboard and devrules listen on localhost only. Caddy serves them on the
+server's Tailscale address. Homepage and the dashboard ask for a login. devrules answers
+only listed devices, because programs use it. The login hash and the device list are in
+`/etc/caddy/homelab.private` on the server, never in git.
+
+- **First setup or a new password:** `sudo /opt/homelab/caddy/install.sh <device IP> <device IP>`,
+  with the Tailscale IPs of the machines that run Claude Code. It checks the result and puts
+  the previous setup back if something fails.
+- **New device for devrules:** add its IP to the `devices` list in that file, then
+  `sudo systemctl reload caddy`.
+- **Changed `Caddyfile`:** `sudo cp /opt/homelab/caddy/Caddyfile /etc/caddy/ && sudo systemctl reload caddy`.
 
 ## Dashboard API (`homelab-dashboard/api/`)
 
@@ -164,6 +178,7 @@ jump). Consider `sudo snap refresh --hold nextcloud` and refreshing on purpose
 | `systemd/homelab-build-services.{service,timer}` | Rebuild Homepage `services.yaml` every minute |
 | `scripts/claude-ideas/claude-limits-refresh.{path,service}` + `.service.d/override.conf` | Dashboard "Refresh now" for Claude limits |
 | `systemd/sysctl.d/90-homelab.conf` | `vm.overcommit_memory=1` (Redis), `vm.swappiness=20` |
+| `systemd/sysctl.d/91-caddy.conf` | Lets Caddy start before Tailscale has its address (installed by `caddy/install.sh`) |
 
 Install: `sudo cp` into `/etc/systemd/system/` (drop-in dirs included), then
 `sudo systemctl daemon-reload && sudo systemctl enable --now <timer|path>`.
@@ -185,6 +200,7 @@ service plus `run-build.sh`).
 - `homelab-dashboard/api/dashboard-api.env` — `HA_TOKEN`, `NEXTCLOUD_DATA_DIR`, ...
 - `groupvoyage/.env` — Postgres credentials
 - `/root/.restic_nextcloud_pass`, Claude account dirs, `oauth-tokens.env`
+- `/etc/caddy/homelab.private` — login hash and devrules device list, made by `caddy/install.sh`
 
 ## Restore on a new server
 
@@ -201,9 +217,8 @@ cd /opt/homelab/homelab-dashboard  && docker compose up -d --build
 cd /opt/homelab/groupvoyage        && docker compose up -d
 cd /opt/homelab/devrules           && docker compose up -d --build
 
-# Caddy
-sudo cp /opt/homelab/caddy/Caddyfile /etc/caddy/Caddyfile
-sudo systemctl reload caddy
+# Caddy (asks for a new password; the IPs are the machines that run Claude Code)
+sudo /opt/homelab/caddy/install.sh <device IP> <device IP>
 
 # systemd units + sysctl
 sudo cp -r /opt/homelab/systemd/*.service /opt/homelab/systemd/*.timer /opt/homelab/systemd/*.d /etc/systemd/system/
